@@ -624,8 +624,8 @@ def _safe_pct(val):
 def render_ml_page():
     st.markdown("### ML Insights")
     st.caption(
-        "XGBoost models trained on historical snapshots to predict forward returns. "
-        "Results appear automatically once the scheduled workflow has accumulated enough price history."
+        "EXPERIMENTAL: Models use purged walk-forward validation on sector-neutral forward returns. "
+        "Results are unreliable until roughly a year of snapshots exists."
     )
 
     metrics = _load_ml_metrics()
@@ -640,11 +640,18 @@ def render_ml_page():
     m = metrics.get(horizon, {})
 
     c1, c2, c3, c4, c5 = st.columns(5)
-    c1.metric("Model IC", _safe_pct(m.get("test_ic")))
-    c2.metric("Score IC", _safe_pct(m.get("score_ic")))
+    c1.metric("Model IC (sector-neutral)", _safe_pct(m.get("test_ic")))
+    c2.metric("Score IC (sector-neutral)", _safe_pct(m.get("score_ic")))
     c3.metric("Top-Bottom Q Spread", _safe_pct(m.get("top_bottom_quintile_spread")))
     c4.metric("Top-20 Active Return", _safe_pct(m.get("top20_mean_active_return")))
     c5.metric("Active Sharpe", _safe_pct(m.get("top20_active_sharpe")))
+    st.caption(
+        f"Out-of-sample: {m.get('n_test_dates', '—')} dates, {m.get('n_folds', '—')} folds, "
+        f"{m.get('n_independent_periods', '—')} independent periods · "
+        f"IC std {_safe_pct(m.get('test_ic_std'))}"
+    )
+    if m.get("n_independent_periods", 0) < 12:
+        st.warning("The sample is too small for the metrics to be statistically meaningful.")
 
     fi = pd.DataFrame(m.get("feature_importance", []))
     if not fi.empty:

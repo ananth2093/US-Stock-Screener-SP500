@@ -16,7 +16,6 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.preprocessing import OneHotEncoder
 from xgboost import XGBRegressor
 
 warnings.filterwarnings("ignore", category=FutureWarning)
@@ -55,6 +54,7 @@ FACTORS = [
 
 # Horizons for which we train ML models.
 ML_HORIZONS = ["1w", "1m", "3m"]
+MIN_FIT_DATES = 20
 
 # Exclude from features to prevent leakage or encoding noise.
 EXCLUDE_COLS = {
@@ -83,6 +83,7 @@ def load_data():
     archive = archive.sort_values(["run_timestamp"]).drop_duplicates(
         subset=["run_date", "Ticker"], keep="last"
     )
+    archive = archive[archive["run_date"].apply(lambda d: d.weekday() < 5)]
 
     prices = pd.read_parquet(PRICE_PATH)
     prices["date"] = pd.to_datetime(prices["date"]).dt.date
@@ -232,55 +233,9 @@ def _numeric_features(df: pd.DataFrame) -> list[str]:
 def _build_feature_matrix(
     df: pd.DataFrame,
     numeric_cols: list[str],
-    encoder: OneHotEncoder | None,
-    fit_encoder: bool = False,
-) -> tuple[pd.DataFrame, OneHotEncoder]:
-    """Build numeric + one-hot sector features for the supplied rows."""
-    X = df[numeric_cols].copy()
-
-    if "Sector" in df.columns:
-        sectors = df[["Sector"]].fillna("Unknown").astype(str)
-        if fit_encoder:
-            encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
-            sector_arr = encoder.fit_transform(sectors)
-        else:
-            sector_arr = encoder.transform(sectors)
-        sector_df = pd.DataFrame(
-            sector_arr,
-            columns=encoder.get_feature_names_out(["Sector"]),
-            index=df.index,
-        )
-        X = pd.concat([X, sector_df], axis=1)
-
-    return X, encoder
-
-
-def _date_split(dates: pd.Series, train_frac: float = 0.6, val_frac: float = 0.2):
-    """Return boolean masks for train / validation / test sorted by date."""
-    unique_dates = np.sort(dates.unique())
-    n = len(unique_dates)
-    if n < 3:
-        # Not enough distinct dates for a time split; use simple fractional split.
-        idx = np.arange(len(dates))
-        n_train = int(len(idx) * train_frac)
-        n_val = int(len(idx) * val_frac)
-        return (
-            idx[:n_train],
-            idx[n_train : n_train + n_val],
-            idx[n_train + n_val :],
-        )
-
-    train_cut = unique_dates[int(n * train_frac)]
-    val_cut = unique_dates[int(n * (train_frac + val_frac))]
-
-    train_mask = dates <= train_cut
-    val_mask = (dates > train_cut) & (dates <= val_cut)
-    test_mask = dates > val_cut
-
-    train_idx = np.where(train_mask)[0]
-    val_idx = np.where(val_mask)[0]
-    test_idx = np.where(test_mask)[0]
-    return train_idx, val_idx, test_idx
+) -> pd.DataFrame:
+    """Build the numeric feature matrix."""
+    return df[numeric_cols].copy()
 
 
 def _ic(y_true: pd.Series, y_pred: pd.Series) -> float:
@@ -294,7 +249,7 @@ def _ic(y_true: pd.Series, y_pred: pd.Series) -> float:
 def _quintile_spread(
     predictions: pd.Series, returns: pd.Series, n_bins: int = 5
 ) -> float:
-    """Mean top-bin return minus bottom-bin return across rows grouped by run_date."""
+    """Mean top-bin return minus bottom-bin return for the supplied rows."""
     df = pd.DataFrame({"pred": predictions, "ret": returns}).dropna()
     if len(df) < n_bins * 2:
         return np.nan
@@ -304,25 +259,18 @@ def _quintile_spread(
     return float(top - bot)
 
 
-def _annualisation_factor(horizon: str) -> float:
-    return {
-        "1w": np.sqrt(52),
-        "1m": np.sqrt(12),
-        "3m": np.sqrt(4),
-        "6m": np.sqrt(2),
-    }.get(horizon, 1.0)
-
-
 def train_ml_model(archive: pd.DataFrame, horizon: str):
-    """Train an XGBoost regressor to predict `ret_{horizon}` and evaluate it."""
+    """Train and evaluate an XGBoost model using purged walk-forward validation."""
+    h = HORIZONS[horizon]
     ret_col = f"ret_{horizon}"
+    target_col = f"ret_{horizon}_sn"
     bench_col = f"spy_ret_{horizon}"
 
-    if ret_col not in archive.columns:
-        print(f"  [{horizon}] Target column {ret_col} not found; skipping.")
+    if target_col not in archive.columns:
+        print(f"  [{horizon}] Target column {target_col} not found; skipping.")
         return None
 
-    df = archive.dropna(subset=[ret_col]).copy()
+    df = archive.dropna(subset=[target_col]).copy()
     if len(df) < 200:
         print(f"  [{horizon}] Only {len(df)} rows with target; skipping ML training.")
         return None
@@ -332,52 +280,76 @@ def train_ml_model(archive: pd.DataFrame, horizon: str):
         print(f"  [{horizon}] Not enough numeric features; skipping.")
         return None
 
-    dates = df["run_date"]
-    train_idx, val_idx, test_idx = _date_split(dates)
-
-    if len(test_idx) < 20:
-        print(f"  [{horizon}] Test set too small; skipping ML training.")
+    dates = np.sort(df["run_date"].unique())
+    step = val_len = h
+    if len(dates) < MIN_FIT_DATES + 2 * h + val_len + step:
+        print(
+            f"  [{horizon}] Need at least {MIN_FIT_DATES + 2 * h + val_len + step} "
+            f"trading days with targets, have {len(dates)}; skipping."
+        )
         return None
 
-    encoder = None
-    X_train, encoder = _build_feature_matrix(df.iloc[train_idx], numeric_cols, encoder, fit_encoder=True)
-    X_val, _ = _build_feature_matrix(df.iloc[val_idx], numeric_cols, encoder, fit_encoder=False)
-    X_test, _ = _build_feature_matrix(df.iloc[test_idx], numeric_cols, encoder, fit_encoder=False)
+    oos_frames = []
+    best_iterations = []
+    for t0 in range(MIN_FIT_DATES + h + val_len + h, len(dates), step):
+        test_dates = dates[t0 : t0 + step]
+        val_dates = dates[t0 - h - val_len : t0 - h]
+        fit_dates = dates[: t0 - h - val_len - h]
+        fit_df = df[df["run_date"].isin(fit_dates)]
+        val_df = df[df["run_date"].isin(val_dates)]
+        test_df = df[df["run_date"].isin(test_dates)].copy()
 
-    y_train = df.iloc[train_idx][ret_col].values
-    y_val = df.iloc[val_idx][ret_col].values
-    y_test = df.iloc[test_idx][ret_col].values
+        X_fit = _build_feature_matrix(fit_df, numeric_cols)
+        X_val = _build_feature_matrix(val_df, numeric_cols)
+        X_test = _build_feature_matrix(test_df, numeric_cols)
+        model = XGBRegressor(
+            n_estimators=500,
+            learning_rate=0.05,
+            max_depth=4,
+            subsample=0.7,
+            colsample_bytree=0.7,
+            objective="reg:squarederror",
+            random_state=42,
+            n_jobs=-1,
+            early_stopping_rounds=30,
+        )
+        model.fit(
+            X_fit,
+            fit_df[target_col].values,
+            eval_set=[(X_val, val_df[target_col].values)],
+            verbose=False,
+        )
+        test_df["predicted_return"] = model.predict(X_test)
+        test_df["actual_return"] = test_df[ret_col]
+        test_df["actual_return_sn"] = test_df[target_col]
+        oos_frames.append(test_df)
+        best_iterations.append(model.best_iteration)
 
-    model = XGBRegressor(
-        n_estimators=300,
-        learning_rate=0.05,
-        max_depth=4,
-        subsample=0.7,
-        colsample_bytree=0.7,
-        objective="reg:squarederror",
-        random_state=42,
-        n_jobs=-1,
-    )
+    if not oos_frames:
+        print(
+            f"  [{horizon}] Need at least {MIN_FIT_DATES + 2 * h + val_len + step} "
+            f"trading days with targets, have {len(dates)}; skipping."
+        )
+        return None
 
-    model.fit(
-        X_train,
-        y_train,
-        eval_set=[(X_val, y_val)],
-        verbose=False,
-    )
+    test_df = pd.concat(oos_frames, ignore_index=True)
+    date_ics = []
+    score_ics = []
+    date_spreads = []
+    score_spreads = []
+    for _, run in test_df.groupby("run_date"):
+        date_ics.append(_ic(run[target_col], run["predicted_return"]))
+        if "Score" in run.columns:
+            score_ics.append(_ic(run[target_col], run["Score"]))
+        date_spreads.append(_quintile_spread(run["predicted_return"], run[ret_col], n_bins=5))
+        if "Score" in run.columns:
+            score_spreads.append(_quintile_spread(run["Score"], run[ret_col], n_bins=5))
 
-    y_pred = model.predict(X_test)
-
-    test_df = df.iloc[test_idx].copy()
-    test_df["predicted_return"] = y_pred
-    test_df["actual_return"] = y_test
-
-    # Per-period evaluation metrics
-    ic = _ic(pd.Series(y_test, index=test_df.index), pd.Series(y_pred, index=test_df.index))
-    score_ic = _ic(test_df["actual_return"], test_df["Score"]) if "Score" in test_df.columns else np.nan
-
-    spread = _quintile_spread(test_df["predicted_return"], test_df["actual_return"], n_bins=5)
-    score_spread = _quintile_spread(test_df["Score"], test_df["actual_return"], n_bins=5) if "Score" in test_df.columns else np.nan
+    ic = float(np.nanmean(date_ics)) if not np.isnan(date_ics).all() else np.nan
+    ic_std = float(pd.Series(date_ics).std())
+    score_ic = float(np.nanmean(score_ics)) if score_ics and not np.isnan(score_ics).all() else np.nan
+    spread = float(np.nanmean(date_spreads)) if not np.isnan(date_spreads).all() else np.nan
+    score_spread = float(np.nanmean(score_spreads)) if score_spreads and not np.isnan(score_spreads).all() else np.nan
 
     # Top-20 equal-weight portfolio each run_date
     portfolio_records = []
@@ -404,24 +376,48 @@ def train_ml_model(archive: pd.DataFrame, horizon: str):
         port_df["cum_benchmark"] = (1 + port_df["benchmark_return"].fillna(0)).cumprod()
         port_df["cum_active"] = (1 + port_df["active_return"].fillna(0)).cumprod()
         mean_active = port_df["active_return"].mean()
-        std_active = port_df["active_return"].std()
-        sharpe = (mean_active / std_active * _annualisation_factor(horizon)) if std_active and std_active > 0 else np.nan
+        independent = port_df.iloc[::h]
+        std_active = independent["active_return"].std()
+        sharpe = (
+            independent["active_return"].mean() / std_active * np.sqrt(252 / h)
+            if len(independent) >= 3 and std_active > 0
+            else np.nan
+        )
+        n_independent_periods = len(independent)
     else:
         mean_active = np.nan
         sharpe = np.nan
+        n_independent_periods = 0
         port_df = pd.DataFrame()
 
+    final_X = _build_feature_matrix(df, numeric_cols)
+    final_model = XGBRegressor(
+        n_estimators=max(1, int(np.median(best_iterations) + 1)),
+        learning_rate=0.05,
+        max_depth=4,
+        subsample=0.7,
+        colsample_bytree=0.7,
+        objective="reg:squarederror",
+        random_state=42,
+        n_jobs=-1,
+    )
+    final_model.fit(final_X, df[target_col].values, verbose=False)
+
     feature_importance = pd.DataFrame({
-        "feature": X_train.columns,
-        "importance": model.feature_importances_,
+        "feature": final_X.columns,
+        "importance": final_model.feature_importances_,
     }).sort_values("importance", ascending=False)
 
     # Save artifacts
     model_path = EVAL_DIR / f"ml_model_{horizon}.joblib"
-    joblib.dump({"model": model, "encoder": encoder, "numeric_cols": numeric_cols}, model_path)
+    joblib.dump({"model": final_model, "numeric_cols": numeric_cols}, model_path)
 
     pred_path = EVAL_DIR / f"ml_predictions_{horizon}.parquet"
-    test_df[["run_date", "Ticker", "Sector", "Score", "predicted_return", "actual_return", bench_col]].to_parquet(
+    test_df["spy_return"] = test_df[bench_col]
+    test_df[[
+        "run_date", "Ticker", "Sector", "Score", "predicted_return",
+        "actual_return", "actual_return_sn", "spy_return",
+    ]].to_parquet(
         pred_path, index=False
     )
 
@@ -430,22 +426,31 @@ def train_ml_model(archive: pd.DataFrame, horizon: str):
 
     metrics = {
         "horizon": horizon,
-        "test_samples": len(test_idx),
+        "test_samples": len(test_df),
         "features_used": numeric_cols,
         "test_ic": float(ic),
+        "test_ic_std": float(ic_std),
         "score_ic": float(score_ic),
         "top_bottom_quintile_spread": float(spread),
         "score_quintile_spread": float(score_spread),
         "top20_mean_active_return": float(mean_active),
         "top20_active_sharpe": float(sharpe),
+        "n_test_dates": int(test_df["run_date"].nunique()),
+        "n_folds": len(oos_frames),
+        "n_independent_periods": n_independent_periods,
+        "target": "sector-neutral forward return",
         "model_path": str(model_path),
         "feature_importance": feature_importance.head(15).to_dict(orient="records"),
     }
 
-    print(f"\n--- ML Model: {horizon} forward returns ---")
-    print(f"Test IC (model)      : {ic:.4f}")
+    print(f"\n--- ML Model: {horizon} sector-neutral forward returns ---")
+    print(f"Test IC (model)      : {ic:.4f} ± {ic_std:.4f}")
     if not np.isnan(score_ic):
         print(f"Test IC (Score)      : {score_ic:.4f}")
+    print(
+        f"Out-of-sample        : {metrics['n_test_dates']} dates, {metrics['n_folds']} folds, "
+        f"{n_independent_periods} independent periods"
+    )
     print(f"Top-bottom Q spread  : {spread:.4f}")
     if not port_df.empty:
         print(f"Top-20 active return : {mean_active:.4f}")
@@ -463,6 +468,12 @@ def main():
 
     print("Computing forward returns...")
     archive = compute_forward_returns(archive, prices)
+    sector = archive["Sector"].fillna("Unknown")
+    for label in HORIZONS:
+        raw_col = f"ret_{label}"
+        archive[f"ret_{label}_sn"] = archive[raw_col] - archive.groupby(
+            ["run_date", sector], dropna=False
+        )[raw_col].transform("median")
 
     out_path = EVAL_DIR / "archive_with_returns.parquet"
     archive.to_parquet(out_path, index=False)
@@ -505,8 +516,8 @@ def main():
     # Save a flat ML-ready dataset (features + targets)
     feature_cols = [c for c in archive.columns if c not in
                     ["run_timestamp", "run_id", "run_date"] + [f"ret_{h}" for h in HORIZONS] +
-                    [f"spy_ret_{h}" for h in HORIZONS]]
-    ml_cols = feature_cols + [f"ret_{h}" for h in HORIZONS] + [f"spy_ret_{h}" for h in HORIZONS]
+                    [f"ret_{h}_sn" for h in HORIZONS] + [f"spy_ret_{h}" for h in HORIZONS]]
+    ml_cols = feature_cols + [f"ret_{h}" for h in HORIZONS] + [f"ret_{h}_sn" for h in HORIZONS] + [f"spy_ret_{h}" for h in HORIZONS]
     ml_dataset = archive[ml_cols].copy()
     ml_path = EVAL_DIR / "ml_dataset.parquet"
     ml_dataset.to_parquet(ml_path, index=False)

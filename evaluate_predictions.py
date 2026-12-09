@@ -235,7 +235,7 @@ def _build_feature_matrix(
     numeric_cols: list[str],
 ) -> pd.DataFrame:
     """Build the numeric feature matrix."""
-    return df[numeric_cols].copy()
+    return df[numeric_cols].replace([np.inf, -np.inf], np.nan)
 
 
 def _ic(y_true: pd.Series, y_pred: pd.Series) -> float:

@@ -1153,7 +1153,8 @@ def _fetch_yahoo_fill_one(t):
             try:
                 eh2 = obj.earnings_history
                 if eh2 is not None and not eh2.empty:
-                    eh2 = eh2.dropna(subset=["epsActual","epsEstimate"]).copy()
+                    eh2 = eh2.dropna(subset=["epsActual","epsEstimate"])
+                    eh2 = eh2[eh2["epsEstimate"].abs() > 0.001].copy()
                     if len(eh2) > 0:
                         eh2["sp"] = ((eh2["epsActual"]-eh2["epsEstimate"])
                                      / eh2["epsEstimate"].abs()*100.0)

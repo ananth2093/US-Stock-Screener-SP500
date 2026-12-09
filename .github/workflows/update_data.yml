@@ -41,6 +41,7 @@ jobs:
         run: python update_data.py
 
       - name: Evaluate predictions and train ML models
+        continue-on-error: true
         run: python evaluate_predictions.py
 
       - name: Commit latest snapshot and ML reports

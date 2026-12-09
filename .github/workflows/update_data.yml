@@ -27,7 +27,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Restore prediction archive cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             data/prediction_archive.parquet
@@ -36,9 +36,19 @@ jobs:
           restore-keys: screener-archive-
 
       - name: Build screener snapshot
+        id: build
         env:
           FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
         run: python update_data.py
+
+      - name: Save prediction archive cache
+        if: always() && steps.build.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data/prediction_archive.parquet
+            data/price_history.parquet
+          key: screener-archive-${{ github.run_id }}
 
       - name: Evaluate predictions and train ML models
         continue-on-error: true
@@ -48,4 +58,4 @@ jobs:
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
           commit_message: "chore: update screener snapshot and ML reports [skip ci]"
-          file_pattern: data/latest_screener.parquet data/latest_screener.csv data/evaluation/ml_metrics.json data/evaluation/ml_predictions_*.parquet data/evaluation/ml_portfolio_*.csv data/evaluation/ic_summary.csv data/evaluation/backtest_top20_*.csv
+          file_pattern: data/latest_screener.parquet data/latest_screener.csv data/evaluation

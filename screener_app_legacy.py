@@ -65,54 +65,54 @@ class _NoOpStatus:
 
 SECTOR_FACTOR_WEIGHTS = {
     "Information Technology": {
-        "valuation": 0.20, "quality": 0.25, "peg": 0.25,
-        "earn_traj": 0.15, "momentum": 0.15,
+        "valuation": 0.24, "quality": 0.29, "peg": 0.29,
+        "earn_traj": 0.18, "momentum": 0.00,
     },
     "Consumer Discretionary": {
-        "valuation": 0.20, "quality": 0.20, "peg": 0.22,
-        "earn_traj": 0.18, "momentum": 0.20,
+        "valuation": 0.25, "quality": 0.25, "peg": 0.28,
+        "earn_traj": 0.22, "momentum": 0.00,
     },
     "Communication Services": {
-        "valuation": 0.22, "quality": 0.23, "peg": 0.22,
-        "earn_traj": 0.18, "momentum": 0.15,
+        "valuation": 0.26, "quality": 0.27, "peg": 0.26,
+        "earn_traj": 0.21, "momentum": 0.00,
     },
     "Health Care": {
-        "valuation": 0.25, "quality": 0.30, "peg": 0.18,
-        "earn_traj": 0.15, "momentum": 0.12,
+        "valuation": 0.28, "quality": 0.35, "peg": 0.20,
+        "earn_traj": 0.17, "momentum": 0.00,
     },
     "Industrials": {
-        "valuation": 0.25, "quality": 0.28, "peg": 0.18,
-        "earn_traj": 0.17, "momentum": 0.12,
+        "valuation": 0.28, "quality": 0.33, "peg": 0.20,
+        "earn_traj": 0.19, "momentum": 0.00,
     },
     "Consumer Staples": {
-        "valuation": 0.28, "quality": 0.32, "peg": 0.10,
-        "earn_traj": 0.15, "momentum": 0.15,
+        "valuation": 0.33, "quality": 0.37, "peg": 0.12,
+        "earn_traj": 0.18, "momentum": 0.00,
     },
     "Financials": {
-        "valuation": 0.30, "quality": 0.25, "peg": 0.18,
-        "earn_traj": 0.17, "momentum": 0.10,
+        "valuation": 0.33, "quality": 0.28, "peg": 0.20,
+        "earn_traj": 0.19, "momentum": 0.00,
     },
     "Energy": {
-        "valuation": 0.30, "quality": 0.18, "peg": 0.12,
-        "earn_traj": 0.15, "momentum": 0.25,
+        "valuation": 0.40, "quality": 0.24, "peg": 0.16,
+        "earn_traj": 0.20, "momentum": 0.00,
     },
     "Materials": {
-        "valuation": 0.28, "quality": 0.20, "peg": 0.12,
-        "earn_traj": 0.15, "momentum": 0.25,
+        "valuation": 0.37, "quality": 0.27, "peg": 0.16,
+        "earn_traj": 0.20, "momentum": 0.00,
     },
     "Real Estate": {
-        "valuation": 0.30, "quality": 0.18, "peg": 0.10,
-        "earn_traj": 0.22, "momentum": 0.20,
+        "valuation": 0.39, "quality": 0.22, "peg": 0.12,
+        "earn_traj": 0.27, "momentum": 0.00,
     },
     "Utilities": {
-        "valuation": 0.38, "quality": 0.27, "peg": 0.05,
-        "earn_traj": 0.15, "momentum": 0.15,
+        "valuation": 0.44, "quality": 0.32, "peg": 0.06,
+        "earn_traj": 0.18, "momentum": 0.00,
     },
 }
 
 DEFAULT_FACTOR_WEIGHTS = {
-    "valuation": 0.25, "quality": 0.25, "peg": 0.20,
-    "earn_traj": 0.15, "momentum": 0.15,
+    "valuation": 0.29, "quality": 0.29, "peg": 0.24,
+    "earn_traj": 0.18, "momentum": 0.00,
 }
 
 ROE_PRIMARY_SECTORS = {"Financials"}
@@ -1672,7 +1672,7 @@ def compute_valuation_subscore(elig: pd.DataFrame) -> pd.Series:
 
 def compute_conviction_scores_elite(scr: pd.DataFrame) -> pd.DataFrame:
     scr = scr.copy()
-    KEY_FACTORS = ["P/E","Fwd P/E","PEG","Quality Score","Momentum Score","Earn Traj"]
+    KEY_FACTORS = ["P/E","Fwd P/E","PEG","Quality Score","Earn Traj"]
     n_factors = len(KEY_FACTORS)
     def completeness(row):
         return sum(1 for c in KEY_FACTORS if c in row.index and pd.notna(row[c]))/n_factors
@@ -1684,8 +1684,6 @@ def compute_conviction_scores_elite(scr: pd.DataFrame) -> pd.DataFrame:
         pe = row.get("P/E"); med = row.get("_sector_med_pe", 25)
         if pd.notna(pe) and med and med > 0:
             sub.append(1.0 if pe < med*0.9 else (-1.0 if pe > med*1.1 else 0.0))
-        mom = row.get("Momentum Score")
-        if pd.notna(mom): sub.append(float(np.clip(float(mom),-1.0,1.0)))
         et = row.get("Earn Traj")
         if pd.notna(et): sub.append(float(et))
         return (float(np.clip(1.0-float(np.std(sub))/1.5,0.0,1.0))
@@ -1715,8 +1713,7 @@ def compute_cross_sectional_scores(scr: pd.DataFrame) -> pd.DataFrame:
     cs_raw = (0.25*elite_factor_score(scr["Fwd P/E"].fillna(scr["P/E"]), ascending=True) +
               0.25*elite_factor_score(scr["Quality Score"],  ascending=False) +
               0.20*elite_factor_score(scr["PEG"],            ascending=True) +
-              0.15*elite_factor_score(scr["Earn Traj"],      ascending=False) +
-              0.15*elite_factor_score(scr["Momentum Score"], ascending=False))
+              0.15*elite_factor_score(scr["Earn Traj"],      ascending=False))
     cs_min, cs_max = cs_raw.min(), cs_raw.max()
     scr["CS Score"] = ((cs_raw - cs_min)/(cs_max - cs_min)*100.0
                        if cs_max > cs_min else pd.Series(50.0, index=scr.index))
@@ -1731,7 +1728,6 @@ def compute_rank_by_sector(scr):
         W = SECTOR_FACTOR_WEIGHTS.get(sector, DEFAULT_FACTOR_WEIGHTS)
         elig["_s_val"]   = compute_valuation_subscore(elig)
         elig["_s_peg"]   = elite_factor_score(elig["PEG"],            ascending=True)
-        elig["_s_mom"]   = elite_factor_score(elig["Momentum Score"], ascending=False)
         elig["_s_etraj"] = elite_factor_score(elig["Earn Traj"],      ascending=False)
         qs = elig["Quality Score"]; q_min, q_max = qs.min(), qs.max()
         elig["_s_quality"] = ((qs-q_min)/(q_max-q_min)*100.0
@@ -1739,9 +1735,8 @@ def compute_rank_by_sector(scr):
                                else qs.fillna(0.0))
         elig["_s_quality"] = elig["_s_quality"].fillna(0.0)
         raw = (W["valuation"]*elig["_s_val"] + W["quality"]*elig["_s_quality"] +
-               W["peg"]*elig["_s_peg"] + W["earn_traj"]*elig["_s_etraj"] +
-               W["momentum"]*elig["_s_mom"])
-        fc  = ["P/E","PEG","Quality Score","Earn Traj","Momentum Score"]
+               W["peg"]*elig["_s_peg"] + W["earn_traj"]*elig["_s_etraj"])
+        fc  = ["P/E","PEG","Quality Score","Earn Traj"]
         raw = raw * elig.apply(lambda r: missing_factor_penalty(r, fc), axis=1)
         elig["Score"] = raw
         elig = elig.sort_values("Score", ascending=False)
@@ -2189,10 +2184,10 @@ A high positive Revision Mom means analysts are upgrading the stock recently.
 
 | Column | Definition | How it is computed |
 |---|---|---|
-| **Score** | Sector-relative composite score | Blend of Valuation, Quality, PEG, Earn Traj, and Momentum within each sector |
+| **Score** | Sector-relative composite score | Blend of Valuation, Quality, PEG and Earn Traj within each sector (Momentum has 0% weight: no edge in a 15-year backtest) |
 | **Rank** | Rank within sector | Position after sorting by Score descending |
 | **Conviction Score** | Adjusted confidence in the Score | Score x completeness x signal agreement x anomaly penalty, then rescaled 0-100 |
-| **CS Score** | Cross-sectional score | Same five factors, but scored across **all** S&P 500 stocks instead of within a sector |
+| **CS Score** | Cross-sectional score | Same factors, but scored across **all** S&P 500 stocks instead of within a sector |
 | **Score Delta** | Change in Score since the previous run | `Current Score - Previous Score` from saved history |
 | **MC% of S&P500** | Market-cap weight | `Stock Market Cap / Total S&P 500 Market Cap x 100` |
 

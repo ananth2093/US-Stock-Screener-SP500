@@ -43,54 +43,54 @@ SECTOR_QUALITY_THRESHOLDS = {
 
 SECTOR_FACTOR_WEIGHTS = {
     "Information Technology": {
-        "valuation": 0.20, "quality": 0.25, "peg": 0.25,
-        "earn_traj": 0.15, "momentum": 0.15,
+        "valuation": 0.24, "quality": 0.29, "peg": 0.29,
+        "earn_traj": 0.18, "momentum": 0.00,
     },
     "Consumer Discretionary": {
-        "valuation": 0.20, "quality": 0.20, "peg": 0.22,
-        "earn_traj": 0.18, "momentum": 0.20,
+        "valuation": 0.25, "quality": 0.25, "peg": 0.28,
+        "earn_traj": 0.22, "momentum": 0.00,
     },
     "Communication Services": {
-        "valuation": 0.22, "quality": 0.23, "peg": 0.22,
-        "earn_traj": 0.18, "momentum": 0.15,
+        "valuation": 0.26, "quality": 0.27, "peg": 0.26,
+        "earn_traj": 0.21, "momentum": 0.00,
     },
     "Health Care": {
-        "valuation": 0.25, "quality": 0.30, "peg": 0.18,
-        "earn_traj": 0.15, "momentum": 0.12,
+        "valuation": 0.28, "quality": 0.35, "peg": 0.20,
+        "earn_traj": 0.17, "momentum": 0.00,
     },
     "Industrials": {
-        "valuation": 0.25, "quality": 0.28, "peg": 0.18,
-        "earn_traj": 0.17, "momentum": 0.12,
+        "valuation": 0.28, "quality": 0.33, "peg": 0.20,
+        "earn_traj": 0.19, "momentum": 0.00,
     },
     "Consumer Staples": {
-        "valuation": 0.28, "quality": 0.32, "peg": 0.10,
-        "earn_traj": 0.15, "momentum": 0.15,
+        "valuation": 0.33, "quality": 0.37, "peg": 0.12,
+        "earn_traj": 0.18, "momentum": 0.00,
     },
     "Financials": {
-        "valuation": 0.30, "quality": 0.25, "peg": 0.18,
-        "earn_traj": 0.17, "momentum": 0.10,
+        "valuation": 0.33, "quality": 0.28, "peg": 0.20,
+        "earn_traj": 0.19, "momentum": 0.00,
     },
     "Energy": {
-        "valuation": 0.30, "quality": 0.18, "peg": 0.12,
-        "earn_traj": 0.15, "momentum": 0.25,
+        "valuation": 0.40, "quality": 0.24, "peg": 0.16,
+        "earn_traj": 0.20, "momentum": 0.00,
     },
     "Materials": {
-        "valuation": 0.28, "quality": 0.20, "peg": 0.12,
-        "earn_traj": 0.15, "momentum": 0.25,
+        "valuation": 0.37, "quality": 0.27, "peg": 0.16,
+        "earn_traj": 0.20, "momentum": 0.00,
     },
     "Real Estate": {
-        "valuation": 0.30, "quality": 0.18, "peg": 0.10,
-        "earn_traj": 0.22, "momentum": 0.20,
+        "valuation": 0.39, "quality": 0.22, "peg": 0.12,
+        "earn_traj": 0.27, "momentum": 0.00,
     },
     "Utilities": {
-        "valuation": 0.38, "quality": 0.27, "peg": 0.05,
-        "earn_traj": 0.15, "momentum": 0.15,
+        "valuation": 0.44, "quality": 0.32, "peg": 0.06,
+        "earn_traj": 0.18, "momentum": 0.00,
     },
 }
 
 DEFAULT_FACTOR_WEIGHTS = {
-    "valuation": 0.25, "quality": 0.25, "peg": 0.20,
-    "earn_traj": 0.15, "momentum": 0.15,
+    "valuation": 0.29, "quality": 0.29, "peg": 0.24,
+    "earn_traj": 0.18, "momentum": 0.00,
 }
 
 METRIC_DIRECTION = {
@@ -335,21 +335,21 @@ High positive Revision Mom means analysts are upgrading the stock recently.
 | **MC% of S&P500** | Market-cap weight in the S&P 500. | Index influence. |
 
 ### How the main Score is built (per sector)
-Each sector has its own factor weights.
+Each sector has its own factor weights. Momentum is shown for reference but has 0% weight: a 15-year backtest found no edge.
 
 | Sector | Valuation | Quality | PEG | Earn Traj | Momentum |
 |---|---|---|---|---|---|
-| Information Technology | 20% | 25% | 25% | 15% | 15% |
-| Consumer Discretionary | 20% | 20% | 22% | 18% | 20% |
-| Communication Services | 22% | 23% | 22% | 18% | 15% |
-| Health Care | 25% | 30% | 18% | 15% | 12% |
-| Industrials | 25% | 28% | 18% | 17% | 12% |
-| Consumer Staples | 28% | 32% | 10% | 15% | 15% |
-| Financials | 30% | 25% | 18% | 17% | 10% |
-| Energy | 30% | 18% | 12% | 15% | 25% |
-| Materials | 28% | 20% | 12% | 15% | 25% |
-| Real Estate | 30% | 18% | 10% | 22% | 20% |
-| Utilities | 38% | 27% | 5% | 15% | 15% |
+| Information Technology | 24% | 29% | 29% | 18% | 0% |
+| Consumer Discretionary | 25% | 25% | 28% | 22% | 0% |
+| Communication Services | 26% | 27% | 26% | 21% | 0% |
+| Health Care | 28% | 35% | 20% | 17% | 0% |
+| Industrials | 28% | 33% | 20% | 19% | 0% |
+| Consumer Staples | 33% | 37% | 12% | 18% | 0% |
+| Financials | 33% | 28% | 20% | 19% | 0% |
+| Energy | 40% | 24% | 16% | 20% | 0% |
+| Materials | 37% | 27% | 16% | 20% | 0% |
+| Real Estate | 39% | 22% | 12% | 27% | 0% |
+| Utilities | 44% | 32% | 6% | 18% | 0% |
 
 ### Missing factor penalty
 | Missing factors | Score multiplier |

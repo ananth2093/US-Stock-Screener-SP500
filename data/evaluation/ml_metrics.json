@@ -49,8 +49,8 @@
       "Overall Score"
     ],
     "test_ic": 0.0703579832078577,
-    "test_ic_std": 0.051311805887417676,
-    "score_ic": 0.017671563718958814,
+    "test_ic_std": 0.05131180588741768,
+    "score_ic": 0.017671563718958803,
     "top_bottom_quintile_spread": 0.008391920385839231,
     "score_quintile_spread": -0.0005453443590367614,
     "top20_mean_active_return": -0.0036880524475559804,
@@ -67,7 +67,7 @@
       },
       {
         "feature": "Div Yield%",
-        "importance": 0.0457407645881176
+        "importance": 0.0457407608628273
       },
       {
         "feature": "Quality Score",

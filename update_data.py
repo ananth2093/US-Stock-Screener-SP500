@@ -220,34 +220,35 @@ archive_row.to_parquet(archive_path, index=False)
 # ── Append to price history ───────────────────────────────────────────────────
 price_history_path = data_dir / "price_history.parquet"
 
-price_rows = []
-for ticker, series in prices_map.items():
+def _close_rows(ticker, series):
     series = series.dropna()
-    if series.empty:
-        continue
-    price_rows.append({
-        "date": pd.Timestamp(series.index[-1]).date(),
+    return pd.DataFrame({
+        "date": pd.to_datetime(series.index).date,
         "ticker": str(ticker).upper(),
-        "close": float(series.iloc[-1]),
+        "close": series.astype(float).values,
     })
 
-# Add latest SPY close
+
+# Store the full ~12-month daily series so gaps from missed runs are backfilled
+price_rows = [_close_rows(t, s) for t, s in prices_map.items()]
+
+# Add SPY closes
 try:
-    spy_hist = yf.Ticker("SPY").history(period="5d", auto_adjust=True)
+    spy_hist = yf.Ticker("SPY").history(period="12mo", auto_adjust=True)
     if spy_hist is not None and not spy_hist.empty and "Close" in spy_hist.columns:
-        spy_close = float(spy_hist["Close"].dropna().iloc[-1])
-        spy_date = pd.Timestamp(spy_hist.index[-1]).date()
-        price_rows.append({"date": spy_date, "ticker": "SPY", "close": spy_close})
+        price_rows.append(_close_rows("SPY", spy_hist["Close"]))
 except Exception:
     pass
 
-price_history = pd.DataFrame(price_rows)
+price_history = pd.concat(price_rows, ignore_index=True)
 if price_history_path.exists():
     existing_ph = pd.read_parquet(price_history_path)
     price_history = pd.concat([existing_ph, price_history], ignore_index=True)
 
 price_history["date"] = pd.to_datetime(price_history["date"]).dt.date
-price_history = price_history.drop_duplicates(subset=["date", "ticker"])
+# Keep the freshest value: adjusted closes change after dividends/splits, and
+# a close captured intraday is replaced by the final close on the next run.
+price_history = price_history.drop_duplicates(subset=["date", "ticker"], keep="last")
 price_history.to_parquet(price_history_path, index=False)
 
 # ── Mark successful update time ────────────────────────────────────────────────

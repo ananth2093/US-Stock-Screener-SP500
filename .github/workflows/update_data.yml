@@ -2,9 +2,8 @@ name: Update screener snapshot
 
 on:
   schedule:
-    # Every 4 hours — the script decides whether to do a full 1-hour market update
-    # or a light refresh based on market-open status.
-    - cron: '0 */4 * * *'
+    # Weekdays at 21:30 UTC, after the US market close.
+    - cron: '30 21 * * 1-5'
   workflow_dispatch:
 
 permissions:
@@ -27,6 +26,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Restore prediction archive cache
+        id: cache
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -34,6 +34,39 @@ jobs:
             data/price_history.parquet
           key: screener-archive-${{ github.run_id }}
           restore-keys: screener-archive-
+
+      - name: Restore from data branch if newer
+        run: |
+          set -euo pipefail
+          if ! git fetch --depth 1 origin data; then
+            echo "No data branch backup found; continuing with the restored cache."
+            exit 0
+          fi
+          for file in data/prediction_archive.parquet data/price_history.parquet; do
+            backup="$RUNNER_TEMP/$(basename "$file")"
+            if ! git show "FETCH_HEAD:$file" > "$backup"; then
+              echo "No $file backup found on data branch; keeping the current file."
+              continue
+            fi
+            python - "$file" "$backup" <<'PY'
+          import shutil
+          import sys
+          from pathlib import Path
+
+          import pandas as pd
+
+          local = Path(sys.argv[1])
+          backup = Path(sys.argv[2])
+          backup_rows = len(pd.read_parquet(backup))
+          local_rows = len(pd.read_parquet(local)) if local.exists() else None
+          if local_rows is None or local_rows < backup_rows:
+              local.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(backup, local)
+              print(f"{local}: using data-branch backup ({backup_rows} rows; local {local_rows if local_rows is not None else 'missing'})")
+          else:
+              print(f"{local}: keeping local ({local_rows} rows; data-branch backup {backup_rows} rows)")
+          PY
+          done
 
       - name: Build screener snapshot
         id: build
@@ -49,6 +82,70 @@ jobs:
             data/prediction_archive.parquet
             data/price_history.parquet
           key: screener-archive-${{ github.run_id }}
+
+      - name: Back up archive to data branch
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          set +e
+          git ls-remote --exit-code --heads origin data >/dev/null 2>&1
+          branch_status=$?
+          set -e
+          if [ "$branch_status" -eq 0 ]; then
+            git fetch --depth 1 origin data
+            backup_dir="$RUNNER_TEMP/data-branch-backup"
+            mkdir -p "$backup_dir"
+            for file in data/prediction_archive.parquet data/price_history.parquet; do
+              git show "FETCH_HEAD:$file" > "$backup_dir/$(basename "$file")"
+            done
+            set +e
+            python - "$GITHUB_WORKSPACE" "$backup_dir" <<'PY'
+          import sys
+          from pathlib import Path
+
+          import pandas as pd
+
+          workspace = Path(sys.argv[1])
+          backup_dir = Path(sys.argv[2])
+          refuse = False
+          for filename in ("prediction_archive.parquet", "price_history.parquet"):
+              current = workspace / "data" / filename
+              backup = backup_dir / filename
+              current_rows = len(pd.read_parquet(current))
+              backup_rows = len(pd.read_parquet(backup))
+              if current_rows < backup_rows:
+                  print(f"WARNING: refusing backup; {current} has {current_rows} rows, data branch has {backup_rows}.")
+                  refuse = True
+          if refuse:
+              raise SystemExit(3)
+          PY
+            compare_status=$?
+            set -e
+            if [ "$compare_status" -eq 3 ]; then
+              exit 0
+            elif [ "$compare_status" -ne 0 ]; then
+              exit "$compare_status"
+            fi
+          elif [ "$branch_status" -eq 2 ]; then
+            echo "No existing data branch; creating the initial archive backup."
+          else
+            echo "Unable to check the data branch; refusing to overwrite it."
+            exit 1
+          fi
+          git worktree add --detach "$RUNNER_TEMP/data-branch"
+          cd "$RUNNER_TEMP/data-branch"
+          git checkout --orphan data-new
+          git rm -rfq .
+          mkdir -p data
+          cp "$GITHUB_WORKSPACE/data/prediction_archive.parquet" data/
+          cp "$GITHUB_WORKSPACE/data/price_history.parquet" data/
+          echo "Automated backup of the screener archive. Overwritten on every successful run; do not edit." > README.md
+          archive_rows=$(python -c "import pandas as pd; print(len(pd.read_parquet('data/prediction_archive.parquet')))")
+          git add data/prediction_archive.parquet data/price_history.parquet README.md
+          git commit -m "Archive backup $(date -u +%F), ${archive_rows} archive rows"
+          git push --force origin HEAD:data
 
       - name: Evaluate predictions and train ML models
         continue-on-error: true

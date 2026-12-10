@@ -1,0 +1,35 @@
+name: Price factor backtest
+
+on:
+  schedule:
+    # Monthly, on the 1st at 23:00 UTC (away from the daily 21:30 snapshot run).
+    - cron: '0 23 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run price factor backtest
+        run: python backtest_price_factors.py
+
+      - name: Commit backtest results
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "chore: update price factor backtest [skip ci]"
+          file_pattern: data/evaluation

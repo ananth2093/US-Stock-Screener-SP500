@@ -230,5 +230,6 @@ data/evaluation/*
 !data/evaluation/ml_portfolio_*.csv
 !data/evaluation/ic_summary.csv
 !data/evaluation/backtest_top20_*.csv
+!data/evaluation/price_factor_*.csv
 
 score_history.csv

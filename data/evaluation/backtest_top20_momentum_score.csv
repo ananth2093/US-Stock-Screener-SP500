@@ -253,7 +253,7 @@ run_date,run_id,factor,horizon,top_n_return,spy_return,active_return,n_stocks
 2026-11-09,307968c9,Momentum Score,1y,,,,0
 2026-11-10,e0d3ca36,Momentum Score,1d,0.0006382792310009932,0.013188093228371,-0.012549813997370008,20
 2026-11-10,e0d3ca36,Momentum Score,1w,-0.028545034033199072,-0.023309127463061907,-0.005235906570137165,20
-2026-11-10,e0d3ca36,Momentum Score,1m,-0.04260846144761765,-0.055712568292401676,0.013104106844784025,20
+2026-11-10,e0d3ca36,Momentum Score,1m,-0.04394631997141975,-0.05932761869369363,0.015381298722273881,20
 2026-11-10,e0d3ca36,Momentum Score,3m,,,,0
 2026-11-10,e0d3ca36,Momentum Score,6m,,,,0
 2026-11-10,e0d3ca36,Momentum Score,1y,,,,0
@@ -269,9 +269,9 @@ run_date,run_id,factor,horizon,top_n_return,spy_return,active_return,n_stocks
 2026-11-12,60f023d0,Momentum Score,3m,,,,0
 2026-11-12,60f023d0,Momentum Score,6m,,,,0
 2026-11-12,60f023d0,Momentum Score,1y,,,,0
-2026-12-10,a1d1c884,Momentum Score,1d,,,,0
-2026-12-10,a1d1c884,Momentum Score,1w,,,,0
-2026-12-10,a1d1c884,Momentum Score,1m,,,,0
-2026-12-10,a1d1c884,Momentum Score,3m,,,,0
-2026-12-10,a1d1c884,Momentum Score,6m,,,,0
-2026-12-10,a1d1c884,Momentum Score,1y,,,,0
+2026-12-10,751aa553,Momentum Score,1d,,,,0
+2026-12-10,751aa553,Momentum Score,1w,,,,0
+2026-12-10,751aa553,Momentum Score,1m,,,,0
+2026-12-10,751aa553,Momentum Score,3m,,,,0
+2026-12-10,751aa553,Momentum Score,6m,,,,0
+2026-12-10,751aa553,Momentum Score,1y,,,,0

@@ -1,0 +1,126 @@
+{
+  "1w": {
+    "horizon": "1w",
+    "test_samples": 2508,
+    "features_used": [
+      "Price",
+      "Mkt Cap",
+      "P/E",
+      "Fwd P/E",
+      "PEG",
+      "Earn Traj",
+      "52W Pos%",
+      "ROIC%",
+      "ROE%",
+      "Int Coverage",
+      "Op Margin%",
+      "Debt/Eq",
+      "Quality Score",
+      "Momentum Score",
+      "Ret 1Mo%",
+      "Ret 3Mo%",
+      "Ret 6Mo%",
+      "Trailing Vol%",
+      "Rev Q1 Oldest ($B)",
+      "Rev Q2 ($B)",
+      "Rev Q3 ($B)",
+      "Rev Q4 Latest ($B)",
+      "Rev Growth% (CAGR)",
+      "EV/EBITDA",
+      "FCF Yield%",
+      "EV/Sales",
+      "Div Yield%",
+      "Piotroski F",
+      "Sloan Ratio",
+      "EPS Surp Avg%",
+      "EPS Beat Rate",
+      "EPS Surp Trend",
+      "Revision Mom",
+      "Skip Mo",
+      "52W Prox",
+      "vs MA200",
+      "Rel Str SPY",
+      "MC% of S&P500",
+      "Score",
+      "Rank",
+      "P/E vs Sector Med",
+      "Conviction Score",
+      "CS Score",
+      "Overall Score"
+    ],
+    "test_ic": 0.06878827855215268,
+    "test_ic_std": 0.07600253091065227,
+    "score_ic": -0.02955889959241319,
+    "top_bottom_quintile_spread": 0.006107554268549321,
+    "score_quintile_spread": -0.009270349272199921,
+    "top20_mean_active_return": 0.015675355771837332,
+    "top20_active_sharpe": NaN,
+    "n_test_dates": 5,
+    "n_folds": 1,
+    "n_independent_periods": 1,
+    "target": "sector-neutral forward return",
+    "model_path": "/home/runner/work/US-Stock-Screener-SP500/US-Stock-Screener-SP500/data/evaluation/ml_model_1w.joblib",
+    "feature_importance": [
+      {
+        "feature": "P/E",
+        "importance": 0.0747436136007309
+      },
+      {
+        "feature": "Ret 1Mo%",
+        "importance": 0.050961561501026154
+      },
+      {
+        "feature": "Rev Q4 Latest ($B)",
+        "importance": 0.05067365616559982
+      },
+      {
+        "feature": "Div Yield%",
+        "importance": 0.04364006221294403
+      },
+      {
+        "feature": "Mkt Cap",
+        "importance": 0.043617211282253265
+      },
+      {
+        "feature": "Skip Mo",
+        "importance": 0.04345891252160072
+      },
+      {
+        "feature": "Momentum Score",
+        "importance": 0.039222463965415955
+      },
+      {
+        "feature": "Earn Traj",
+        "importance": 0.037516336888074875
+      },
+      {
+        "feature": "52W Prox",
+        "importance": 0.03680456802248955
+      },
+      {
+        "feature": "Rev Growth% (CAGR)",
+        "importance": 0.03650539368391037
+      },
+      {
+        "feature": "Ret 3Mo%",
+        "importance": 0.03513019531965256
+      },
+      {
+        "feature": "Price",
+        "importance": 0.03502397984266281
+      },
+      {
+        "feature": "P/E vs Sector Med",
+        "importance": 0.03341175615787506
+      },
+      {
+        "feature": "Ret 6Mo%",
+        "importance": 0.03233817592263222
+      },
+      {
+        "feature": "Trailing Vol%",
+        "importance": 0.030476553365588188
+      }
+    ]
+  }
+}

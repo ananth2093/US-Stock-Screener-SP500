@@ -51,8 +51,8 @@
     "test_ic": 0.0703579832078577,
     "test_ic_std": 0.05131180588741768,
     "score_ic": 0.017671563718958803,
-    "top_bottom_quintile_spread": 0.008391920385839231,
-    "score_quintile_spread": -0.0005453443590367614,
+    "top_bottom_quintile_spread": 0.008391919849580837,
+    "score_quintile_spread": -0.0005453442476066698,
     "top20_mean_active_return": -0.0036880524475559804,
     "top20_active_sharpe": NaN,
     "n_test_dates": 9,
@@ -67,7 +67,7 @@
       },
       {
         "feature": "Div Yield%",
-        "importance": 0.0457407608628273
+        "importance": 0.0457407645881176
       },
       {
         "feature": "Quality Score",
@@ -91,15 +91,15 @@
       },
       {
         "feature": "Price",
-        "importance": 0.028514279052615166
+        "importance": 0.028514275327324867
       },
       {
         "feature": "P/E",
-        "importance": 0.02714584209024906
+        "importance": 0.027145840227603912
       },
       {
         "feature": "Earn Traj",
-        "importance": 0.026268918067216873
+        "importance": 0.026268916204571724
       },
       {
         "feature": "Momentum Score",
@@ -107,19 +107,19 @@
       },
       {
         "feature": "Trailing Vol%",
-        "importance": 0.026242418214678764
+        "importance": 0.026242420077323914
       },
       {
         "feature": "EV/EBITDA",
-        "importance": 0.02615726739168167
+        "importance": 0.02615726925432682
       },
       {
         "feature": "Skip Mo",
-        "importance": 0.025940921157598495
+        "importance": 0.025940924882888794
       },
       {
         "feature": "Rel Str SPY",
-        "importance": 0.0258333720266819
+        "importance": 0.0258333683013916
       }
     ]
   }

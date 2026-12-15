@@ -51,8 +51,8 @@
     "test_ic": 0.0703579832078577,
     "test_ic_std": 0.05131180588741768,
     "score_ic": 0.017671563718958803,
-    "top_bottom_quintile_spread": 0.008391919849580837,
-    "score_quintile_spread": -0.0005453442476066698,
+    "top_bottom_quintile_spread": 0.008391919891701606,
+    "score_quintile_spread": -0.000545344552388685,
     "top20_mean_active_return": -0.0036880524475559804,
     "top20_active_sharpe": NaN,
     "n_test_dates": 9,
@@ -119,7 +119,7 @@
       },
       {
         "feature": "Rel Str SPY",
-        "importance": 0.0258333683013916
+        "importance": 0.0258333720266819
       }
     ]
   }

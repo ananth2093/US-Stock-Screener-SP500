@@ -48,12 +48,12 @@
       "CS Score",
       "Overall Score"
     ],
-    "test_ic": 0.06704666202560575,
-    "test_ic_std": 0.0494975282266218,
-    "score_ic": 0.007445632176620408,
-    "top_bottom_quintile_spread": 0.011590756448788387,
-    "score_quintile_spread": 0.0008577674468291626,
-    "top20_mean_active_return": -0.003688052220454974,
+    "test_ic": 0.06686731099009835,
+    "test_ic_std": 0.04961193198361793,
+    "score_ic": 0.007379830551196204,
+    "top_bottom_quintile_spread": 0.011581108585979726,
+    "score_quintile_spread": 0.0008538939234577228,
+    "top20_mean_active_return": -0.003688051928164774,
     "top20_active_sharpe": NaN,
     "n_test_dates": 10,
     "n_folds": 2,
@@ -63,63 +63,63 @@
     "feature_importance": [
       {
         "feature": "Div Yield%",
-        "importance": 0.047816742211580276
+        "importance": 0.04787030443549156
       },
       {
         "feature": "Quality Score",
-        "importance": 0.04289557412266731
+        "importance": 0.040930602699518204
       },
       {
         "feature": "Rev Growth% (CAGR)",
-        "importance": 0.03944716975092888
+        "importance": 0.040589340031147
       },
       {
         "feature": "Rev Q2 ($B)",
-        "importance": 0.03659525513648987
-      },
-      {
-        "feature": "Earn Traj",
-        "importance": 0.031943753361701965
-      },
-      {
-        "feature": "ROE%",
-        "importance": 0.030763056129217148
-      },
-      {
-        "feature": "ROIC%",
-        "importance": 0.02914448082447052
+        "importance": 0.038791872560977936
       },
       {
         "feature": "Trailing Vol%",
-        "importance": 0.02910422720015049
+        "importance": 0.030653811991214752
       },
       {
-        "feature": "Skip Mo",
-        "importance": 0.02902182564139366
-      },
-      {
-        "feature": "Ret 6Mo%",
-        "importance": 0.028620965778827667
+        "feature": "ROE%",
+        "importance": 0.029788071289658546
       },
       {
         "feature": "52W Pos%",
-        "importance": 0.0281738992780447
+        "importance": 0.029453473165631294
       },
       {
-        "feature": "PEG",
-        "importance": 0.02789454348385334
+        "feature": "Ret 6Mo%",
+        "importance": 0.029245076701045036
+      },
+      {
+        "feature": "Skip Mo",
+        "importance": 0.028600364923477173
       },
       {
         "feature": "Rev Q4 Latest ($B)",
-        "importance": 0.027774428948760033
+        "importance": 0.0285024456679821
       },
       {
-        "feature": "MC% of S&P500",
-        "importance": 0.024994440376758575
+        "feature": "PEG",
+        "importance": 0.028344374150037766
       },
       {
         "feature": "Momentum Score",
-        "importance": 0.024965019896626472
+        "importance": 0.02689889259636402
+      },
+      {
+        "feature": "Mkt Cap",
+        "importance": 0.026489298790693283
+      },
+      {
+        "feature": "Earn Traj",
+        "importance": 0.025945721194148064
+      },
+      {
+        "feature": "ROIC%",
+        "importance": 0.025547077879309654
       }
     ]
   }

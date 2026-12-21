@@ -48,12 +48,12 @@
       "CS Score",
       "Overall Score"
     ],
-    "test_ic": 0.06686731099009835,
-    "test_ic_std": 0.04961193198361793,
-    "score_ic": 0.007379830551196204,
-    "top_bottom_quintile_spread": 0.011581108585979726,
-    "score_quintile_spread": 0.0008538939234577228,
-    "top20_mean_active_return": -0.003688051928164774,
+    "test_ic": 0.07987521618878783,
+    "test_ic_std": 0.051034133015672285,
+    "score_ic": -0.006575810095351067,
+    "top_bottom_quintile_spread": 0.011430909728281233,
+    "score_quintile_spread": 0.0017946391801973768,
+    "top20_mean_active_return": 0.018420498224603853,
     "top20_active_sharpe": NaN,
     "n_test_dates": 10,
     "n_folds": 2,
@@ -62,64 +62,64 @@
     "model_path": "/home/runner/work/US-Stock-Screener-SP500/US-Stock-Screener-SP500/data/evaluation/ml_model_1w.joblib",
     "feature_importance": [
       {
-        "feature": "Div Yield%",
-        "importance": 0.04787030443549156
+        "feature": "Quality Score",
+        "importance": 0.05168590322136879
       },
       {
-        "feature": "Quality Score",
-        "importance": 0.040930602699518204
+        "feature": "Div Yield%",
+        "importance": 0.04579037427902222
       },
       {
         "feature": "Rev Growth% (CAGR)",
-        "importance": 0.040589340031147
+        "importance": 0.04185345023870468
       },
       {
         "feature": "Rev Q2 ($B)",
-        "importance": 0.038791872560977936
-      },
-      {
-        "feature": "Trailing Vol%",
-        "importance": 0.030653811991214752
-      },
-      {
-        "feature": "ROE%",
-        "importance": 0.029788071289658546
-      },
-      {
-        "feature": "52W Pos%",
-        "importance": 0.029453473165631294
-      },
-      {
-        "feature": "Ret 6Mo%",
-        "importance": 0.029245076701045036
+        "importance": 0.03943438455462456
       },
       {
         "feature": "Skip Mo",
-        "importance": 0.028600364923477173
+        "importance": 0.035633694380521774
+      },
+      {
+        "feature": "Trailing Vol%",
+        "importance": 0.03261144086718559
+      },
+      {
+        "feature": "52W Pos%",
+        "importance": 0.030196428298950195
+      },
+      {
+        "feature": "Debt/Eq",
+        "importance": 0.029248706996440887
       },
       {
         "feature": "Rev Q4 Latest ($B)",
-        "importance": 0.0285024456679821
+        "importance": 0.0287285428494215
+      },
+      {
+        "feature": "Ret 1Mo%",
+        "importance": 0.02825138159096241
+      },
+      {
+        "feature": "EV/Sales",
+        "importance": 0.028172943741083145
+      },
+      {
+        "feature": "Ret 6Mo%",
+        "importance": 0.02800072357058525
       },
       {
         "feature": "PEG",
-        "importance": 0.028344374150037766
+        "importance": 0.02769864909350872
+      },
+      {
+        "feature": "MC% of S&P500",
+        "importance": 0.026332303881645203
       },
       {
         "feature": "Momentum Score",
-        "importance": 0.02689889259636402
-      },
-      {
-        "feature": "Mkt Cap",
-        "importance": 0.026489298790693283
-      },
-      {
-        "feature": "Earn Traj",
-        "importance": 0.025945721194148064
-      },
-      {
-        "feature": "ROIC%",
-        "importance": 0.025547077879309654
+        "importance": 0.02600926347076893
       }
     ]
   }

@@ -74,6 +74,11 @@ jobs:
           FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
         run: python update_data.py
 
+      - name: Re-score pre-2026-12-10 archive without Momentum
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        run: python rescore_archive.py
+
       - name: Save prediction archive cache
         if: always() && steps.build.outcome == 'success'
         uses: actions/cache/save@v4
@@ -85,16 +90,43 @@ jobs:
 
       - name: Back up archive to data branch
         if: always() && steps.build.outcome == 'success'
+        continue-on-error: true
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           set +e
-          git ls-remote --exit-code --heads origin data >/dev/null 2>&1
-          branch_status=$?
+          for attempt in 1 2 3; do
+            if timeout 60 git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+              branch_status=0
+            else
+              branch_status=$?
+            fi
+            if [ "$branch_status" -eq 0 ] || [ "$branch_status" -eq 2 ]; then
+              break
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep 15
+            fi
+          done
           set -e
           if [ "$branch_status" -eq 0 ]; then
-            git fetch --depth 1 origin data
+            fetch_status=1
+            for attempt in 1 2 3; do
+              if timeout 120 git fetch --depth 1 origin data; then
+                fetch_status=0
+                break
+              else
+                fetch_status=$?
+              fi
+              if [ "$attempt" -lt 3 ]; then
+                sleep 15
+              fi
+            done
+            if [ "$fetch_status" -ne 0 ]; then
+              echo "Unable to fetch the data branch after retries."
+              exit "$fetch_status"
+            fi
             backup_dir="$RUNNER_TEMP/data-branch-backup"
             mkdir -p "$backup_dir"
             for file in data/prediction_archive.parquet data/price_history.parquet; do
@@ -145,7 +177,22 @@ jobs:
           archive_rows=$(python -c "import pandas as pd; print(len(pd.read_parquet('data/prediction_archive.parquet')))")
           git add data/prediction_archive.parquet data/price_history.parquet README.md
           git commit -m "Archive backup $(date -u +%F), ${archive_rows} archive rows"
-          git push --force origin HEAD:data
+          push_status=1
+          for attempt in 1 2 3; do
+            if timeout 120 git push --force origin HEAD:data; then
+              push_status=0
+              break
+            else
+              push_status=$?
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep 15
+            fi
+          done
+          if [ "$push_status" -ne 0 ]; then
+            echo "Unable to push the data branch after retries."
+            exit "$push_status"
+          fi
 
       - name: Evaluate predictions and train ML models
         continue-on-error: true

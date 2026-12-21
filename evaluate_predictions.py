@@ -221,7 +221,7 @@ def _numeric_features(df: pd.DataFrame) -> list[str]:
     for c in df.columns:
         if c in EXCLUDE_COLS:
             continue
-        if c.startswith("ret_") or c.startswith("spy_ret_"):
+        if c.startswith("ret_") or c.startswith("spy_ret_") or c.endswith("_v1"):
             continue
         if pd.api.types.is_numeric_dtype(df[c]):
             # Require at least some non-NaN values across the dataset.

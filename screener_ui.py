@@ -306,10 +306,11 @@ def _overview(frame, universe_size):
             "Sector", var_name="Factor", value_name="Median score"
         )
         factor_axis = alt.Axis(
-            labelAngle=0,
+            labelAngle=-30,
             labelOverlap=False,
             labelLimit=160,
             labelFontSize=10,
+            labelPadding=8,
         )
         heat_base = alt.Chart(heat_data).encode(
             x=alt.X("Factor:N", title=None, axis=factor_axis),

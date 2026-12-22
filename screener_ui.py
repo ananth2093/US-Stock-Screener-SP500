@@ -9,6 +9,7 @@ import yfinance as yf
 
 from ui_theme import (
     fetch_market_pulse,
+    format_currency,
     render_header,
     render_kpi_card,
     render_market_pulse,
@@ -280,7 +281,11 @@ def _overview(frame, universe_size):
                 color=alt.Color(
                     "Overall Score:Q",
                     bin=alt.Bin(maxbins=24),
-                    scale=alt.Scale(range=CHART_PALETTE),
+                    scale=alt.Scale(
+                        domain=[0, 40, 70, 100],
+                        range=["#F43F5E", "#F59E0B", "#10B981", "#06B6D4"],
+                        clamp=True,
+                    ),
                     legend=None,
                 ),
                 tooltip=[alt.Tooltip("count():Q", title="Stocks")],
@@ -300,22 +305,36 @@ def _overview(frame, universe_size):
         heat_data = sector_heat.rename_axis("Sector").reset_index().melt(
             "Sector", var_name="Factor", value_name="Median score"
         )
+        factor_axis = alt.Axis(
+            labelAngle=0,
+            labelOverlap=False,
+            labelLimit=160,
+            labelFontSize=10,
+        )
+        heat_base = alt.Chart(heat_data).encode(
+            x=alt.X("Factor:N", title=None, axis=factor_axis),
+            y=alt.Y("Sector:N", title=None, sort="ascending"),
+        )
+        heatmap = heat_base.mark_rect(
+            cornerRadius=4, stroke="#0B1020", strokeWidth=2
+        ).encode(
+            color=alt.Color(
+                "Median score:Q",
+                scale=alt.Scale(range=CHART_PALETTE),
+                legend=alt.Legend(title="Median score"),
+            ),
+            tooltip=[
+                "Sector", "Factor",
+                alt.Tooltip("Median score:Q", format=".1f"),
+            ],
+        )
+        heat_labels = heat_base.mark_text(
+            color="#F8FAFC", fontSize=10, fontWeight=600
+        ).encode(
+            text=alt.Text("Median score:Q", format=".0f")
+        )
         sector_heatmap = (
-            alt.Chart(heat_data)
-            .mark_rect(cornerRadius=4, stroke="#0B1020", strokeWidth=2)
-            .encode(
-                x=alt.X("Factor:N", title=None, axis=alt.Axis(labelAngle=-20)),
-                y=alt.Y("Sector:N", title=None, sort="ascending"),
-                color=alt.Color(
-                    "Median score:Q",
-                    scale=alt.Scale(range=CHART_PALETTE),
-                    legend=alt.Legend(title="Median score"),
-                ),
-                tooltip=[
-                    "Sector", "Factor",
-                    alt.Tooltip("Median score:Q", format=".1f"),
-                ],
-            )
+            (heatmap + heat_labels)
             .properties(height=max(250, 28 * sector_heat.shape[0]))
             .configure_view(strokeOpacity=0)
         )
@@ -359,12 +378,13 @@ def _top_picks(
         details = []
         if price_column:
             details.append(
-                ("Price", _metric_value(row.get(price_column), f" {currency}"))
+                ("Price", format_currency(row.get(price_column), currency, 2))
             )
         cap = cap_values.loc[index]
         details.append((
             "Market cap",
-            f"{currency}{cap:,.2f}{market_cap_unit}" if pd.notna(cap) else "—",
+            f"{format_currency(cap, currency, 2)}{market_cap_unit}"
+            if pd.notna(cap) else "—",
         ))
         for column, label, suffix in (
             ("P/E", "P/E", "x"),
@@ -437,6 +457,7 @@ def _stock_detail(frame, archive_path, currency):
     price_column = _first_column(frame, ("Price", "Price ($)", "Price (Rs)"))
     price = row.get(price_column) if price_column else np.nan
     rank = row.get("Rank", np.nan)
+    rank_label = "—" if pd.isna(rank) else str(int(round(float(rank))))
     eligible = row.get("Eligible", True)
     eligible = bool(eligible) if pd.notna(eligible) else False
     company_column = _first_column(frame, ("Company", "Company Name", "Name"))
@@ -459,8 +480,8 @@ def _stock_detail(frame, archive_path, currency):
         "flex-wrap:wrap'><div><div class='ticker-chip' style='font-size:1.55rem'>"
         f"{escape(ticker)}</div><div class='app-subtitle'>"
         f"{escape(company + ' · ' if company else '')}{escape(str(sector))}"
-        f" · Rank {escape(_metric_value(rank))}</div><div class='pick-metric-value'>"
-        f"{escape(_metric_value(price, f' {currency}'))} · "
+        f" · Rank {escape(rank_label)}</div><div class='pick-metric-value'>"
+        f"{escape(format_currency(price, currency, 2))} · "
         f"{'Eligible' if eligible else 'Not eligible'}</div></div>"
         "<div class='detail-gauges'>" + gauge_html + "</div></div>",
         unsafe_allow_html=True,
@@ -492,9 +513,9 @@ def _stock_detail(frame, archive_path, currency):
                 y=alt.Y("Factor:N", title=None),
                 color=alt.Color("Series:N", scale=alt.Scale(
                     domain=["Selected stock", "Sector median"],
-                    range=["#7C3AED", "#06B6D4"],
+                    range=["#7C3AED", "#64748B"],
                 )),
-                xOffset="Series:N",
+                yOffset="Series:N",
                 tooltip=["Factor", "Series", alt.Tooltip("Score:Q", format=".1f")],
             )
             .properties(height=220)
@@ -668,7 +689,9 @@ def render_screener_app(
             universe = names[0]
         scr = frames[universe]
         all_sectors = sorted(scr["Sector"].dropna().astype(str).unique()) if not scr.empty else []
-        sectors = st.multiselect("Sectors", all_sectors, default=all_sectors)
+        sectors = st.multiselect(
+            "Sectors", all_sectors, default=[], placeholder="All sectors"
+        )
         cap_label = f"Minimum market cap ({currency}{market_cap_unit})"
         cap_min = st.number_input(cap_label, min_value=0.0, value=0.0, step=0.5)
         pe_max = st.number_input("Maximum P/E", min_value=0.0, value=9999.0, step=10.0)
@@ -685,11 +708,11 @@ def render_screener_app(
 
     badge = f"Data as of {data_as_of}" if data_as_of else None
     render_header(title, subtitle, badge, stock_count=len(scr))
-    symbols = ("SPY", "^NSEI") if currency == "₹" else ("SPY",)
+    symbols = ("^NSEI", "^BSESN") if currency == "₹" else ("SPY", "QQQ")
     render_market_pulse(
         fetch_market_pulse(symbols),
-        labels={"^NSEI": "Nifty 50"},
-        currencies={"^NSEI": "₹", "SPY": "$"},
+        labels={"^NSEI": "Nifty 50", "^BSESN": "Sensex"},
+        currencies={"^NSEI": "₹", "^BSESN": "₹", "SPY": "$", "QQQ": "$"},
     )
     if scr.empty:
         st.info("No snapshot is available yet. Run the data update workflow first.")

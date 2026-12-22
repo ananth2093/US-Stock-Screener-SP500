@@ -5,6 +5,17 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 import screener_ui
+from ui_theme import format_currency, score_gauge_svg
+
+
+def test_currency_format_and_score_gauge_thresholds():
+    assert format_currency(-2232, "$", 0) == "-$2,232"
+    assert format_currency(-2268.3, "₹", 2) == "-₹2,268.30"
+    assert format_currency(202.61, "$", 2) == "$202.61"
+    assert "#F43F5E" in score_gauge_svg(39)
+    assert "#F59E0B" in score_gauge_svg(40)
+    assert "#10B981" in score_gauge_svg(70)
+
 
 def _snapshot():
     return pd.DataFrame({
@@ -34,7 +45,12 @@ def _snapshot():
 def test_screener_app_tabs_render_with_synthetic_snapshot(tmp_path, monkeypatch):
     _snapshot().to_parquet(tmp_path / "latest_screener.parquet", index=False)
     monkeypatch.setenv("SCREENER_DATA_DIR", str(tmp_path))
-    monkeypatch.setattr(screener_ui, "fetch_market_pulse", lambda symbols: [])
+    market_symbols = []
+    monkeypatch.setattr(
+        screener_ui,
+        "fetch_market_pulse",
+        lambda symbols: market_symbols.append(tuple(symbols)) or [],
+    )
     monkeypatch.setattr(
         screener_ui,
         "_fetch_price_sparklines",
@@ -56,6 +72,12 @@ def test_screener_app_tabs_render_with_synthetic_snapshot(tmp_path, monkeypatch)
     ).run()
 
     assert not app.exception
+    assert market_symbols == [("SPY", "QQQ")]
+    assert app.multiselect[0].value == []
+    rendered_markdown = "\n".join(element.value for element in app.markdown)
+    assert "$100.00" in rendered_markdown
+    assert "Rank 1" in rendered_markdown
+    assert "Rank 1.00" not in rendered_markdown
     assert {
         "Overview", "Top Picks", "Screener", "Stock Detail",
         "Sectors", "Model & Backtest", "Guide",

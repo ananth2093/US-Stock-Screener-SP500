@@ -21,7 +21,7 @@ html, body, [class*="css"] { font-family: Inter, sans-serif; }
     #0B1020;
 }
 [data-testid="stAppViewContainer"] .main .block-container {
-  max-width: 1680px; padding-top: 1.15rem; padding-bottom: 2.5rem;
+  max-width: 1680px; padding-top: .55rem; padding-bottom: 2.5rem;
 }
 [data-testid="stSidebar"] { background: rgba(11,16,32,.88); border-right: 1px solid rgba(148,163,184,.12); }
 [data-testid="stHeader"] { background: transparent; }
@@ -62,7 +62,7 @@ html, body, [class*="css"] { font-family: Inter, sans-serif; }
 }
 .app-header {
   display:flex; align-items:flex-end; justify-content:space-between; gap:1.3rem;
-  padding:.45rem 0 1.1rem; flex-wrap:wrap;
+  padding:.2rem 0 1.1rem; flex-wrap:wrap;
 }
 .app-title {
   margin:0; font-size:clamp(2rem,3.2vw,3rem); font-weight:800; letter-spacing:-.055em;
@@ -97,6 +97,8 @@ html, body, [class*="css"] { font-family: Inter, sans-serif; }
 .v-kpi-label { color:var(--muted); font-size:.78rem; font-weight:650; letter-spacing:.035em; }
 .material-symbols-rounded { font-family:'Material Symbols Rounded'; font-weight:normal; font-style:normal; font-size:20px; line-height:1; color:#A5B4FC; }
 .v-kpi-value { color:#F8FAFC; font-size:1.62rem; font-weight:800; letter-spacing:-.045em; margin:.56rem 0 .25rem; font-variant-numeric:tabular-nums; }
+.v-kpi-value-positive { color:var(--green) !important; }
+.v-kpi-value-negative { color:var(--rose) !important; }
 .v-kpi-foot { display:flex; align-items:center; gap:.55rem; min-height:20px; }
 .delta-chip { font-size:.72rem; font-weight:700; border-radius:999px; padding:.22rem .48rem; }
 .delta-up { color:#6EE7B7; background:rgba(16,185,129,.13); }
@@ -121,6 +123,21 @@ html, body, [class*="css"] { font-family: Inter, sans-serif; }
 .mover-card { padding:11px 13px; min-width:0; animation:fade-up .4s ease both; transition:transform .2s ease,box-shadow .2s ease; }
 .mover-value { color:#F8FAFC; font-size:1.1rem; font-weight:800; margin:.25rem 0; }
 .mover-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+.mover-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.mover-list { display:grid; gap:8px; }
+.mover-row {
+  display:grid; grid-template-columns:minmax(70px,1fr) auto auto; align-items:center;
+  gap:10px; padding:9px 11px; border:1px solid rgba(148,163,184,.16);
+  border-radius:11px; background:rgba(18,26,46,.72); font-variant-numeric:tabular-nums;
+}
+.mover-row-gainer { border-left:3px solid #10B981; }
+.mover-row-loser { border-left:3px solid #F43F5E; }
+.mover-ticker-chip { color:#F8FAFC; font-weight:800; }
+.mover-change-up { color:#10B981; font-weight:750; }
+.mover-change-down { color:#F43F5E; font-weight:750; }
+.mover-impact { font-weight:700; }
+.mover-impact-up { color:#10B981; }
+.mover-impact-down { color:#F43F5E; }
 .wash-lock { display:inline-flex; padding:.35rem .6rem; border-radius:999px; color:#FCD34D; background:rgba(245,158,11,.13); border:1px solid rgba(245,158,11,.3); font-size:.75rem; font-weight:700; }
 .plot-container, [data-testid="stPlotlyChart"], [data-testid="stVegaLiteChart"] { border-radius:16px; }
 @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(16,185,129,.55)} 70%{box-shadow:0 0 0 7px rgba(16,185,129,0)} 100%{box-shadow:0 0 0 0 rgba(16,185,129,0)} }
@@ -131,6 +148,7 @@ html, body, [class*="css"] { font-family: Inter, sans-serif; }
   .header-pills { justify-content:flex-start; }
   .v-kpi-value { font-size:1.35rem; }
   .detail-gauges { grid-template-columns:repeat(2,minmax(60px,1fr)); }
+  .mover-columns { grid-template-columns:1fr; }
 }
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; transition-duration:.01ms !important; }
@@ -141,6 +159,14 @@ html, body, [class*="css"] { font-family: Inter, sans-serif; }
 
 def inject_theme():
     st.markdown(THEME_CSS, unsafe_allow_html=True)
+
+
+def format_currency(value, currency="$", decimals=0):
+    number = pd.to_numeric(pd.Series([value]), errors="coerce").iloc[0]
+    if pd.isna(number):
+        return "—"
+    sign = "-" if number < 0 else ""
+    return f"{sign}{currency}{abs(number):,.{decimals}f}"
 
 
 def render_header(title, subtitle, badge=None, stock_count=None):
@@ -215,7 +241,7 @@ def render_market_pulse(items, labels=None, currencies=None):
     for item in items:
         symbol = str(item["symbol"])
         label = escape(str(labels.get(symbol, symbol)))
-        currency = escape(str(currencies.get(symbol, "$")))
+        currency = currencies.get(symbol, "$")
         price = pd.to_numeric(pd.Series([item.get("price")]), errors="coerce").iloc[0]
         change = pd.to_numeric(pd.Series([item.get("change_pct")]), errors="coerce").iloc[0]
         if pd.isna(price):
@@ -229,7 +255,7 @@ def render_market_pulse(items, labels=None, currencies=None):
             )
         chips.append(
             "<div class='market-pulse-item'><small>"
-            f"{label}</small><strong>{currency}{price:,.2f}{change_html}"
+            f"{label}</small><strong>{escape(format_currency(price, currency, 2))}{change_html}"
             "</strong></div>"
         )
     if chips:
@@ -264,16 +290,24 @@ def score_gauge_svg(value, size=78):
     score = pd.to_numeric(pd.Series([value]), errors="coerce").iloc[0]
     label = "—" if pd.isna(score) else f"{score:.0f}"
     clamped = 0 if pd.isna(score) else min(100, max(0, float(score)))
+    if pd.isna(score):
+        gradient_id, start_color, end_color = "score-gauge-neutral", "#64748B", "#94A3B8"
+    elif clamped < 40:
+        gradient_id, start_color, end_color = "score-gauge-rose", "#F43F5E", "#FB7185"
+    elif clamped < 70:
+        gradient_id, start_color, end_color = "score-gauge-amber", "#F59E0B", "#FCD34D"
+    else:
+        gradient_id, start_color, end_color = "score-gauge-emerald", "#10B981", "#06B6D4"
     circumference = 2 * math.pi * 34
     dash = circumference * clamped / 100
     return (
         f"<svg class='pick-gauge' width='{size}' height='{size}' "
         f"viewBox='0 0 80 80' role='img' aria-label='Score {escape(label)}'>"
-        "<defs><linearGradient id='score-gauge-gradient' x1='0' y1='0' x2='1' y2='1'>"
-        "<stop offset='0%' stop-color='#7C3AED'/><stop offset='100%' stop-color='#06B6D4'/>"
+        f"<defs><linearGradient id='{gradient_id}' x1='0' y1='0' x2='1' y2='1'>"
+        f"<stop offset='0%' stop-color='{start_color}'/><stop offset='100%' stop-color='{end_color}'/>"
         "</linearGradient></defs><circle cx='40' cy='40' r='34' fill='none' "
         "stroke='rgba(148,163,184,.18)' stroke-width='6'/>"
-        f"<circle cx='40' cy='40' r='34' fill='none' stroke='url(#score-gauge-gradient)' "
+        f"<circle cx='40' cy='40' r='34' fill='none' stroke='url(#{gradient_id})' "
         f"stroke-width='6' stroke-linecap='round' stroke-dasharray='{dash:.1f} {circumference:.1f}' "
         "transform='rotate(-90 40 40)'/>"
         f"<text x='40' y='44' text-anchor='middle' fill='#F8FAFC' "
@@ -285,9 +319,12 @@ def score_gauge_svg(value, size=78):
 def render_kpi_card(
     column, label, value, delta=None, icon="query_stats",
     delta_positive=None, sparkline=None, help_text=None, compact=False,
+    value_positive=None,
 ):
     if delta_positive is not None:
         delta_positive = bool(delta_positive)
+    if value_positive is not None:
+        value_positive = bool(value_positive)
     delta_html = ""
     if delta is not None:
         state = (
@@ -303,12 +340,18 @@ def render_kpi_card(
     spark = sparkline_svg(sparkline, width=82, height=26) if sparkline is not None else ""
     spark_html = f"<span class='v-kpi-spark'>{spark}</span>" if spark else ""
     classes = "v-kpi-card" + (" mover-card" if compact else "")
+    value_state = (
+        "positive" if value_positive is True
+        else "negative" if value_positive is False
+        else ""
+    )
+    value_class = "v-kpi-value" + (f" v-kpi-value-{value_state}" if value_state else "")
     title_attr = f" title='{escape(str(help_text))}'" if help_text else ""
     column.markdown(
         f"<div class='{classes}'{title_attr}><div class='v-kpi-head'>"
         f"<span class='v-kpi-label'>{escape(str(label))}</span>"
         f"<span class='material-symbols-rounded'>{escape(str(icon))}</span></div>"
-        f"<div class='v-kpi-value'>{escape(str(value))}</div>"
+        f"<div class='{value_class}'>{escape(str(value))}</div>"
         f"<div class='v-kpi-foot'>{delta_html}</div>{spark_html}</div>",
         unsafe_allow_html=True,
     )

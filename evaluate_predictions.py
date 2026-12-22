@@ -76,7 +76,7 @@ def load_data():
     if not PRICE_PATH.exists():
         raise FileNotFoundError(f"Price history not found: {PRICE_PATH}. Run update_data.py first.")
 
-    archive = pd.read_parquet(ARCHIVE_PATH)
+    archive = pd.read_parquet(ARCHIVE_PATH).replace([np.inf, -np.inf], np.nan)
     archive["run_timestamp"] = pd.to_datetime(archive["run_timestamp"], utc=True)
     archive["run_date"] = archive["run_timestamp"].dt.date
     # Keep only the last run of each day for cleaner time-series evaluation
@@ -87,6 +87,10 @@ def load_data():
 
     prices = pd.read_parquet(PRICE_PATH)
     prices["date"] = pd.to_datetime(prices["date"]).dt.date
+    prices["close"] = pd.to_numeric(prices["close"], errors="coerce")
+    prices = prices.replace([np.inf, -np.inf], np.nan).dropna(
+        subset=["date", "ticker", "close"]
+    )
     prices = prices.sort_values(["ticker", "date"]).drop_duplicates(
         subset=["ticker", "date"], keep="last"
     )
@@ -96,6 +100,12 @@ def load_data():
 
 def compute_forward_returns(archive: pd.DataFrame, prices: pd.DataFrame) -> pd.DataFrame:
     """Add forward-return columns to the archive using available closing prices."""
+    archive = archive.copy().replace([np.inf, -np.inf], np.nan)
+    prices = prices.copy()
+    prices["close"] = pd.to_numeric(prices["close"], errors="coerce")
+    prices = prices.replace([np.inf, -np.inf], np.nan).dropna(
+        subset=["date", "ticker", "close"]
+    )
     price_series = {
         ticker: group.set_index("date")["close"].sort_index()
         for ticker, group in prices.groupby("ticker")

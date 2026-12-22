@@ -16,6 +16,7 @@ SCORING_COLUMNS = [
     "Overall Score",
 ]
 NAMES = {
+    "to_num",
     "winsorise",
     "mad_zscore",
     "elite_factor_score",

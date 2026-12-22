@@ -16,6 +16,8 @@ from pathlib import Path
 import pandas as pd
 import yfinance as yf
 
+from price_history import merge_price_history
+
 
 # ── Market-open throttle for the Pi scheduler ────────────────────────────────
 def _is_us_market_open(dt: datetime | None = None) -> bool:
@@ -240,15 +242,15 @@ try:
 except Exception:
     pass
 
-price_history = pd.concat(price_rows, ignore_index=True)
-if price_history_path.exists():
-    existing_ph = pd.read_parquet(price_history_path)
-    price_history = pd.concat([existing_ph, price_history], ignore_index=True)
-
-price_history["date"] = pd.to_datetime(price_history["date"]).dt.date
+downloaded_history = pd.concat(price_rows, ignore_index=True)
+existing_history = (
+    pd.read_parquet(price_history_path)
+    if price_history_path.exists()
+    else pd.DataFrame(columns=["date", "ticker", "close"])
+)
 # Keep the freshest value: adjusted closes change after dividends/splits, and
 # a close captured intraday is replaced by the final close on the next run.
-price_history = price_history.drop_duplicates(subset=["date", "ticker"], keep="last")
+price_history = merge_price_history(existing_history, downloaded_history)
 price_history.to_parquet(price_history_path, index=False)
 
 # ── Mark successful update time ────────────────────────────────────────────────

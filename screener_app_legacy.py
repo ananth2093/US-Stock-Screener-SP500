@@ -221,7 +221,15 @@ def make_session():
 # HELPERS
 # ══════════════════════════════════════════════════════════════════════════════
 def to_num(x):
-    return pd.to_numeric(x, errors="coerce")
+    value = pd.to_numeric(x, errors="coerce")
+    if isinstance(value, pd.Series):
+        return value.replace([np.inf, -np.inf], np.nan)
+    if isinstance(value, np.ndarray):
+        return np.where(np.isfinite(value), value, np.nan)
+    try:
+        return value if np.isfinite(value) else np.nan
+    except TypeError:
+        return value
 
 def sf(val):
     try:
@@ -234,11 +242,13 @@ def normalise_pct_fmp(val):
     return float(val) * 100.0
 
 def winsorise(series: pd.Series, lower=0.01, upper=0.99) -> pd.Series:
+    series = to_num(series)
     valid = series.dropna()
     if valid.empty: return series.copy()
     return series.clip(lower=valid.quantile(lower), upper=valid.quantile(upper))
 
 def mad_zscore(series: pd.Series) -> pd.Series:
+    series = to_num(series)
     valid = series.dropna()
     if valid.empty: return pd.Series(0.0, index=series.index)
     med = valid.median()
@@ -247,6 +257,7 @@ def mad_zscore(series: pd.Series) -> pd.Series:
     return (series - med) / (1.4826 * mad)
 
 def elite_factor_score(series: pd.Series, ascending=True) -> pd.Series:
+    series = to_num(series)
     if series.dropna().empty: return pd.Series(0.0, index=series.index)
     ws = winsorise(series.copy())
     if ascending: ws = -ws

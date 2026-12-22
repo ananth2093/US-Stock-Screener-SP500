@@ -1,11 +1,20 @@
 from pathlib import Path
+from html import escape
 
 import altair as alt
 import numpy as np
 import pandas as pd
 import streamlit as st
+import yfinance as yf
 
-from ui_theme import render_header
+from ui_theme import (
+    fetch_market_pulse,
+    render_header,
+    render_kpi_card,
+    render_market_pulse,
+    score_gauge_svg,
+    sparkline_svg,
+)
 
 SCORE_COLUMNS = (
     "Score",
@@ -15,6 +24,93 @@ SCORE_COLUMNS = (
     "Quality Score",
 )
 MULTIPLE_COLUMNS = {"P/E", "Fwd P/E", "PEG", "EV/EBITDA", "P/E vs Sector Med"}
+CHART_PALETTE = ["#7C3AED", "#06B6D4"]
+
+
+def _close_series(data, symbol, symbols):
+    if data is None or data.empty:
+        return pd.Series(dtype=float)
+    close = None
+    if isinstance(data.columns, pd.MultiIndex):
+        for key in ((symbol, "Close"), ("Close", symbol)):
+            if key in data.columns:
+                close = data[key]
+                break
+        if close is None and len(symbols) == 1 and "Close" in data.columns.get_level_values(0):
+            close = data["Close"]
+    elif "Close" in data.columns:
+        close = data["Close"]
+    if isinstance(close, pd.DataFrame):
+        close = close.iloc[:, 0]
+    return (
+        pd.to_numeric(close, errors="coerce").dropna()
+        if close is not None else pd.Series(dtype=float)
+    )
+
+
+@st.cache_data(ttl=3600)
+def _fetch_price_sparklines(symbols):
+    symbols = tuple(dict.fromkeys(str(symbol) for symbol in symbols if str(symbol).strip()))
+    if not symbols:
+        return {}
+    try:
+        data = yf.download(
+            list(symbols), period="1mo", interval="1d", group_by="ticker",
+            auto_adjust=True, progress=False, threads=False, timeout=5,
+        )
+    except Exception:
+        return {}
+    result = {}
+    for symbol in symbols:
+        close = _close_series(data, symbol, symbols)
+        if len(close) > 1:
+            result[symbol] = close.tail(30).astype(float).tolist()
+    return result
+
+
+@st.cache_data(ttl=3600)
+def _fetch_year_history(symbol):
+    symbol = str(symbol).strip()
+    if not symbol:
+        return pd.DataFrame()
+    try:
+        data = yf.download(
+            symbol, period="1y", interval="1d", auto_adjust=True,
+            progress=False, threads=False, timeout=5,
+        )
+    except Exception:
+        return pd.DataFrame()
+    close = _close_series(data, symbol, (symbol,))
+    if close.empty:
+        return pd.DataFrame()
+    return close.rename("Price").rename_axis("Date").reset_index()
+
+
+def _frame_sparklines(frame, limit=50):
+    if frame.empty or "Ticker" not in frame:
+        return {}
+    pairs = pd.DataFrame({"Ticker": frame["Ticker"].astype(str)})
+    if "YF Ticker" in frame:
+        symbols = frame["YF Ticker"].fillna("").astype(str).str.strip()
+        pairs["Symbol"] = symbols.where(symbols.ne(""), pairs["Ticker"])
+    else:
+        pairs["Symbol"] = pairs["Ticker"].str.replace(".", "-", regex=False)
+    pairs = pairs.drop_duplicates("Ticker").head(limit)
+    data = _fetch_price_sparklines(tuple(pairs["Symbol"]))
+    return {
+        row["Ticker"]: data[row["Symbol"]]
+        for _, row in pairs.iterrows()
+        if row["Symbol"] in data
+    }
+
+
+def _with_sparklines(frame, limit=50):
+    sparklines = _frame_sparklines(frame, limit=limit)
+    if not sparklines:
+        return frame.copy()
+    result = frame.copy()
+    result["30D Price"] = result["Ticker"].map(sparklines)
+    return result
 
 
 def _snapshot_frame(frame):
@@ -70,6 +166,8 @@ def _column_config(frame, market_cap_unit, currency):
             config[column] = st.column_config.LinkColumn(
                 "Quote", display_text="Yahoo"
             )
+        elif column == "30D Price":
+            config[column] = st.column_config.LineChartColumn("30D price")
         elif column in SCORE_COLUMNS:
             config[column] = st.column_config.ProgressColumn(
                 column, min_value=0, max_value=100, format="%.1f"
@@ -146,15 +244,12 @@ def _overview(frame, universe_size):
     top_sector = sector_scores.index[0] if not sector_scores.empty else "—"
     top_sector_score = sector_scores.iloc[0] if not sector_scores.empty else np.nan
 
-    metrics = st.columns(5)
-    metrics[0].metric("Stocks screened", f"{universe_size:,}")
-    metrics[1].metric("Eligible", f"{eligible_count:,}")
-    metrics[2].metric("Median Overall Score", _metric_value(score.median()))
-    metrics[3].metric(
-        "Top sector",
-        str(top_sector),
-        f"Avg Overall {_metric_value(top_sector_score)}",
-    )
+    kpis = [
+        ("Stocks screened", f"{universe_size:,}", "monitoring", None, None),
+        ("Eligible", f"{eligible_count:,}", "verified", None, None),
+        ("Median score", _metric_value(score.median()), "speed", None, None),
+        ("Top sector", str(top_sector), "leaderboard", f"Avg {_metric_value(top_sector_score)}", None),
+    ]
     breadth_column = _first_column(
         frame, ("vs MA200", "Price vs MA200%", "Above MA200")
     )
@@ -164,46 +259,68 @@ def _overview(frame, universe_size):
             above_ma = frame[breadth_column].fillna(False).astype(bool)
         else:
             above_ma = breadth > 0
-        metrics[4].metric(
-            "Above MA200",
-            f"{above_ma.mean() * 100:.1f}%",
+        kpis.append(
+            ("Above MA200", f"{above_ma.mean() * 100:.1f}%", "show_chart", None, None)
         )
-    else:
-        metrics[4].metric("Universe", f"{universe_size:,}", "constituents")
+    columns = st.columns(len(kpis))
+    for column, (label, value, icon, delta, positive) in zip(columns, kpis):
+        render_kpi_card(
+            column, label, value, delta=delta, icon=icon,
+            delta_positive=positive,
+        )
 
     left, right = st.columns(2)
     if score.notna().any():
         histogram = (
             alt.Chart(pd.DataFrame({"Overall Score": score.dropna()}))
-            .mark_bar(color="#4F8BF9", cornerRadiusTopLeft=3, cornerRadiusTopRight=3)
+            .mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
             .encode(
                 x=alt.X("Overall Score:Q", bin=alt.Bin(maxbins=24), title="Overall Score"),
                 y=alt.Y("count():Q", title="Stocks"),
+                color=alt.Color(
+                    "Overall Score:Q",
+                    bin=alt.Bin(maxbins=24),
+                    scale=alt.Scale(range=CHART_PALETTE),
+                    legend=None,
+                ),
                 tooltip=[alt.Tooltip("count():Q", title="Stocks")],
             )
             .properties(height=280)
+            .configure_view(strokeOpacity=0)
         )
+        left.markdown("#### Score distribution")
         left.altair_chart(histogram, width="stretch")
-    sector_chart_data = (
-        frame.assign(_score=score)
-        .groupby("Sector", dropna=True)["_score"]
-        .mean()
-        .rename("Average Overall Score")
-        .reset_index()
-        .sort_values("Average Overall Score")
-    )
-    if not sector_chart_data.empty:
-        sector_chart = (
-            alt.Chart(sector_chart_data)
-            .mark_bar(color="#4F8BF9", cornerRadiusEnd=3)
-            .encode(
-                x=alt.X("Average Overall Score:Q", title="Average Overall Score"),
-                y=alt.Y("Sector:N", sort="-x", title=None),
-                tooltip=["Sector", alt.Tooltip("Average Overall Score:Q", format=".1f")],
-            )
-            .properties(height=280)
+    heat_factors = [
+        column for column in
+        ("Overall Score", "Quality Score", "CS Score", "Conviction Score")
+        if column in frame
+    ]
+    if heat_factors:
+        sector_heat = frame.groupby("Sector", dropna=True)[heat_factors].median()
+        heat_data = sector_heat.rename_axis("Sector").reset_index().melt(
+            "Sector", var_name="Factor", value_name="Median score"
         )
-        right.altair_chart(sector_chart, width="stretch")
+        sector_heatmap = (
+            alt.Chart(heat_data)
+            .mark_rect(cornerRadius=4, stroke="#0B1020", strokeWidth=2)
+            .encode(
+                x=alt.X("Factor:N", title=None, axis=alt.Axis(labelAngle=-20)),
+                y=alt.Y("Sector:N", title=None, sort="ascending"),
+                color=alt.Color(
+                    "Median score:Q",
+                    scale=alt.Scale(range=CHART_PALETTE),
+                    legend=alt.Legend(title="Median score"),
+                ),
+                tooltip=[
+                    "Sector", "Factor",
+                    alt.Tooltip("Median score:Q", format=".1f"),
+                ],
+            )
+            .properties(height=max(250, 28 * sector_heat.shape[0]))
+            .configure_view(strokeOpacity=0)
+        )
+        right.markdown("#### Sector factor map")
+        right.altair_chart(sector_heatmap, width="stretch")
 
 
 def _top_picks(
@@ -225,15 +342,61 @@ def _top_picks(
     if picks.empty:
         st.info("No stocks match the current filters.")
         return
-    display = _display_frame(
-        picks, market_cap_column, market_cap_divisor, market_cap_unit, currency
+    sparkline_map = _frame_sparklines(picks, limit=20)
+    name_column = _first_column(picks, ("Company", "Company Name", "Name"))
+    price_column = _first_column(picks, ("Price", "Price ($)", "Price (Rs)"))
+    cap_values = (
+        pd.to_numeric(picks[market_cap_column], errors="coerce") / market_cap_divisor
+        if market_cap_column in picks else pd.Series(np.nan, index=picks.index)
     )
-    st.dataframe(
-        display,
-        column_config=_column_config(display, market_cap_unit, currency),
-        width="stretch",
-        height=520,
-        hide_index=True,
+    cards = []
+    for rank, (index, row) in enumerate(picks.iterrows(), start=1):
+        ticker = str(row.get("Ticker", "—"))
+        company_value = row.get(name_column) if name_column else None
+        company = "" if pd.isna(company_value) else str(company_value).strip()
+        sector_value = row.get("Sector", "—")
+        sector = "—" if pd.isna(sector_value) else str(sector_value)
+        details = []
+        if price_column:
+            details.append(
+                ("Price", _metric_value(row.get(price_column), f" {currency}"))
+            )
+        cap = cap_values.loc[index]
+        details.append((
+            "Market cap",
+            f"{currency}{cap:,.2f}{market_cap_unit}" if pd.notna(cap) else "—",
+        ))
+        for column, label, suffix in (
+            ("P/E", "P/E", "x"),
+            ("Fwd P/E", "Forward P/E", "x"),
+            ("Ret 1Mo%", "1M return", "%"),
+            ("Momentum Score", "Momentum", ""),
+        ):
+            if column in picks and len(details) < 4:
+                details.append((label, _metric_value(row.get(column), suffix)))
+        details = details[:4]
+        metrics_html = "".join(
+            "<div><span class='pick-metric-label'>"
+            f"{escape(label)}</span><span class='pick-metric-value'>"
+            f"{escape(value)}</span></div>"
+            for label, value in details
+        )
+        points = sparkline_map.get(ticker, [])
+        spark_color = "#10B981" if len(points) < 2 or points[-1] >= points[0] else "#F43F5E"
+        spark_html = sparkline_svg(points, width=260, height=32, color=spark_color)
+        cards.append(
+            f"<article class='top-pick-card' style='animation-delay:{min((rank - 1) * .035, .42):.3f}s'>"
+            "<div class='pick-head'>"
+            f"<span class='rank-badge'>#{rank}</span><div><div class='ticker-chip'>"
+            f"{escape(ticker)}</div><span class='sector-chip'>{escape(sector)}</span>"
+            + (f"<div class='pick-metric-label'>{escape(company)}</div>" if company else "")
+            + "</div>" + score_gauge_svg(row.get("Overall Score"))
+            + "</div><div class='pick-metrics'>" + metrics_html
+            + "</div><div class='pick-spark'>" + spark_html + "</div></article>"
+        )
+    st.markdown(
+        "<div class='top-picks-grid'>" + "".join(cards) + "</div>",
+        unsafe_allow_html=True,
     )
 
 
@@ -242,7 +405,8 @@ def _screener(frame, market_cap_column, market_cap_divisor, market_cap_unit, cur
         st.info("No stocks match the current filters.")
         return
     display = _display_frame(
-        frame, market_cap_column, market_cap_divisor, market_cap_unit, currency
+        _with_sparklines(frame, limit=50),
+        market_cap_column, market_cap_divisor, market_cap_unit, currency
     )
     st.dataframe(
         display,
@@ -253,7 +417,9 @@ def _screener(frame, market_cap_column, market_cap_divisor, market_cap_unit, cur
     )
     st.download_button(
         "Download filtered CSV",
-        data=display.drop(columns=["Quote"], errors="ignore").to_csv(index=False).encode("utf-8"),
+        data=display.drop(
+            columns=["Quote", "30D Price"], errors="ignore"
+        ).to_csv(index=False).encode("utf-8"),
         file_name="screener_filtered.csv",
         mime="text/csv",
     )
@@ -266,18 +432,39 @@ def _stock_detail(frame, archive_path, currency):
     tickers = sorted(frame["Ticker"].astype(str).unique())
     ticker = st.selectbox("Ticker", tickers, key="detail_ticker")
     row = frame[frame["Ticker"].astype(str) == ticker].iloc[0]
-    sector = row.get("Sector", "—")
+    sector_value = row.get("Sector", "—")
+    sector = "—" if pd.isna(sector_value) else str(sector_value)
     price_column = _first_column(frame, ("Price", "Price ($)", "Price (Rs)"))
     price = row.get(price_column) if price_column else np.nan
     rank = row.get("Rank", np.nan)
-    st.subheader(f"{ticker} · {sector}")
-    summary = st.columns(4)
-    summary[0].metric("Price", _metric_value(price, f" {currency}"))
-    summary[1].metric("Overall Score", _metric_value(row.get("Overall Score")))
-    summary[2].metric("Sector Rank", _metric_value(rank))
     eligible = row.get("Eligible", True)
     eligible = bool(eligible) if pd.notna(eligible) else False
-    summary[3].metric("Eligibility", "Eligible" if eligible else "Not eligible")
+    company_column = _first_column(frame, ("Company", "Company Name", "Name"))
+    company_value = row.get(company_column) if company_column else None
+    company = "" if pd.isna(company_value) else str(company_value).strip()
+    gauges = [
+        ("Overall", "Overall Score"),
+        ("Score", "Score"),
+        ("CS", "CS Score"),
+        ("Conviction", "Conviction Score"),
+    ]
+    gauge_html = "".join(
+        "<div class='detail-gauge'>" + score_gauge_svg(row.get(column), size=70)
+        + f"<span>{escape(label)}</span></div>"
+        for label, column in gauges if column in frame
+    )
+    st.markdown(
+        "<div class='v-surface stock-hero' style='display:flex;align-items:center;"
+        "justify-content:space-between;gap:1rem;padding:18px 22px;margin:.5rem 0 1rem;"
+        "flex-wrap:wrap'><div><div class='ticker-chip' style='font-size:1.55rem'>"
+        f"{escape(ticker)}</div><div class='app-subtitle'>"
+        f"{escape(company + ' · ' if company else '')}{escape(str(sector))}"
+        f" · Rank {escape(_metric_value(rank))}</div><div class='pick-metric-value'>"
+        f"{escape(_metric_value(price, f' {currency}'))} · "
+        f"{'Eligible' if eligible else 'Not eligible'}</div></div>"
+        "<div class='detail-gauges'>" + gauge_html + "</div></div>",
+        unsafe_allow_html=True,
+    )
 
     factor_columns = [
         column for column in
@@ -299,20 +486,57 @@ def _stock_detail(frame, archive_path, currency):
         }).melt("Factor", var_name="Series", value_name="Score")
         chart = (
             alt.Chart(factors)
-            .mark_bar()
+            .mark_bar(cornerRadiusEnd=6)
             .encode(
                 x=alt.X("Score:Q", title="Score (0–100)"),
                 y=alt.Y("Factor:N", title=None),
                 color=alt.Color("Series:N", scale=alt.Scale(
                     domain=["Selected stock", "Sector median"],
-                    range=["#4F8BF9", "#7C8798"],
+                    range=["#7C3AED", "#06B6D4"],
                 )),
                 xOffset="Series:N",
                 tooltip=["Factor", "Series", alt.Tooltip("Score:Q", format=".1f")],
             )
             .properties(height=220)
+            .configure_view(strokeOpacity=0)
         )
+        st.markdown("#### Factor profile")
         st.altair_chart(chart, width="stretch")
+
+    yahoo_ticker = row.get("YF Ticker", ticker)
+    if pd.isna(yahoo_ticker) or not str(yahoo_ticker).strip():
+        yahoo_ticker = ticker.replace(".", "-")
+    history = _fetch_year_history(str(yahoo_ticker).strip())
+    if not history.empty:
+        st.markdown("#### One-year price action")
+        area = (
+            alt.Chart(history)
+            .mark_area(
+                color=alt.Gradient(
+                    gradient="linear",
+                    stops=[
+                        alt.GradientStop(offset=0, color="rgba(6,182,212,.02)"),
+                        alt.GradientStop(offset=1, color="rgba(124,58,237,.42)"),
+                    ],
+                    x1=0, y1=0, x2=0, y2=1,
+                )
+            )
+            .encode(
+                x=alt.X("Date:T", title=None),
+                y=alt.Y("Price:Q", title=f"Price ({currency})"),
+                tooltip=[
+                    alt.Tooltip("Date:T", format="%Y-%m-%d"),
+                    alt.Tooltip("Price:Q", format=",.2f"),
+                ],
+            )
+        )
+        line = alt.Chart(history).mark_line(color="#06B6D4", strokeWidth=2.5).encode(
+            x="Date:T", y="Price:Q"
+        )
+        st.altair_chart(
+            (area + line).properties(height=290).configure_view(strokeOpacity=0),
+            width="stretch",
+        )
 
     fundamental_columns = [
         ("P/E", "P/E"),
@@ -333,7 +557,10 @@ def _stock_detail(frame, archive_path, currency):
             columns = st.columns(3)
             for column, (label, value) in zip(columns, fundamentals[start:start + 3]):
                 suffix = "%" if label in {"ROIC", "ROE", "FCF Yield"} else ""
-                column.metric(label, _metric_value(value, suffix))
+                render_kpi_card(
+                    column, label, _metric_value(value, suffix),
+                    icon="analytics",
+                )
 
     history_file = Path(archive_path) if archive_path else None
     if history_file and history_file.exists():
@@ -399,11 +626,14 @@ def _sectors(frame):
                 x=alt.X("Factor:N", title=None),
                 y=alt.Y("Sector:N", title=None),
                 color=alt.Color("Z-score:Q", scale=alt.Scale(
-                    scheme="redblue", domainMid=0
+                    domain=[-2, 0, 2],
+                    range=["#F43F5E", "#94A3B8", "#10B981"],
+                    clamp=True,
                 )),
                 tooltip=["Sector", "Factor", alt.Tooltip("Z-score:Q", format=".2f")],
             )
             .properties(height=max(220, 32 * frame["Sector"].nunique()))
+            .configure_view(strokeOpacity=0)
         )
         st.altair_chart(chart, width="stretch")
 
@@ -453,8 +683,14 @@ def render_screener_app(
             ["Overall Score", "Score", "CS Score", "Market Cap", "Ticker"],
         )
 
-    badge = f"{data_as_of} · {len(scr):,} stocks" if data_as_of else f"{len(scr):,} stocks"
-    render_header(title, subtitle, badge)
+    badge = f"Data as of {data_as_of}" if data_as_of else None
+    render_header(title, subtitle, badge, stock_count=len(scr))
+    symbols = ("SPY", "^NSEI") if currency == "₹" else ("SPY",)
+    render_market_pulse(
+        fetch_market_pulse(symbols),
+        labels={"^NSEI": "Nifty 50"},
+        currencies={"^NSEI": "₹", "SPY": "$"},
+    )
     if scr.empty:
         st.info("No snapshot is available yet. Run the data update workflow first.")
         filtered = scr.copy()
@@ -485,7 +721,15 @@ def render_screener_app(
             )
 
     overview_tab, picks_tab, screener_tab, detail_tab, sectors_tab, model_tab, guide_tab = st.tabs(
-        ["Overview", "Top Picks", "Screener", "Stock Detail", "Sectors", "Model & Backtest", "Guide"]
+        [
+            ":material/dashboard: Overview",
+            ":material/auto_awesome: Top Picks",
+            ":material/table_chart: Screener",
+            ":material/search: Stock Detail",
+            ":material/donut_large: Sectors",
+            ":material/model_training: Model & Backtest",
+            ":material/menu_book: Guide",
+        ]
     )
     with overview_tab:
         if scr.empty:

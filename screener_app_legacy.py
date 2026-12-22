@@ -2286,7 +2286,7 @@ The app uses **FMP as primary** and Yahoo as a fallback. The coverage line at th
 # ══════════════════════════════════════════════════════════════════════════════
 # APP ENTRY POINT
 # ══════════════════════════════════════════════════════════════════════════════
-st.set_page_config(page_title="S&P 500 Screener v19.1", layout="wide", page_icon="📊")
+st.set_page_config(page_title="S&P 500 Screener v19.1", layout="wide", page_icon="◈")
 st.markdown(
     "<style>"
     "div[data-testid='stDataFrame'] table{font-size:13px;}"
@@ -2352,7 +2352,7 @@ if _selected_page == "Screener":
 
     n_prices = len(prices_map)
     if n_prices < len(tickers) * 0.5:
-        st.warning("⚠️ Only {}/{} price series fetched. Momentum coverage may be low.".format(
+        st.warning("Only {}/{} price series fetched. Momentum coverage may be low.".format(
             n_prices, len(tickers)))
 
     with st.spinner("Step 2/7 — SPY benchmark + momentum computation..."):
@@ -2558,7 +2558,7 @@ if _selected_page == "Screener":
             for c in top10_cols:
                 if c not in ("Ticker","Sector"):
                     top10[c] = safe_round(top10[c], 2)
-            st.dataframe(top10[top10_cols], use_container_width=True, height=380)
+            st.dataframe(top10[top10_cols], width="stretch", height=380)
 
     # ── Sector distribution ────────────────────────────────────────────────────
     if not filt.empty:
@@ -2585,7 +2585,7 @@ if _selected_page == "Screener":
             chart = (alt.layer(bar, line)
                           .resolve_scale(y="independent")
                           .properties(height=320))
-            st.altair_chart(chart, use_container_width=True)
+            st.altair_chart(chart, width="stretch")
 
     # ── Color-coded main table (matplotlib-free, pastel gradients) ─────────────
     fmt_cols = [c for c in disp_final.columns
@@ -2598,7 +2598,7 @@ if _selected_page == "Screener":
         styled = styled.apply(_green_grad, axis=0, subset=green_cols)
     if red_cols:
         styled = styled.apply(_red_grad, axis=0, subset=red_cols)
-    st.dataframe(styled, use_container_width=True, height=680)
+    st.dataframe(styled, width="stretch", height=680)
 
     st.download_button(
         label="Download CSV",

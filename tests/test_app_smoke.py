@@ -1,0 +1,47 @@
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+from streamlit.testing.v1 import AppTest
+
+
+def _snapshot():
+    return pd.DataFrame({
+        "Ticker": ["ALPHA", "BETA", "GAMMA", "DELTA"],
+        "YF Ticker": ["ALPHA", "BETA", "GAMMA", "DELTA"],
+        "Sector": ["Technology", "Technology", "Health Care", "Financials"],
+        "Price": [100.0, 50.0, 80.0, 40.0],
+        "Mkt Cap": [1.0e11, 5.0e10, 3.0e10, 2.0e10],
+        "P/E": [20.0, 15.0, 18.0, 12.0],
+        "Fwd P/E": [18.0, 14.0, 17.0, 11.0],
+        "PEG": [1.2, 0.9, 1.1, 1.0],
+        "FCF Yield%": [4.0, 5.0, 3.0, 6.0],
+        "ROIC%": [15.0, 12.0, 14.0, 11.0],
+        "ROE%": [18.0, 16.0, 15.0, 12.0],
+        "Quality Score": [80.0, 70.0, 75.0, 65.0],
+        "Momentum Score": [0.1, 0.2, -0.1, 0.0],
+        "Score": [85.0, 74.0, 78.0, 67.0],
+        "CS Score": [82.0, 73.0, 79.0, 66.0],
+        "Conviction Score": [88.0, 75.0, 77.0, 68.0],
+        "Overall Score": [85.0, 74.0, 78.0, 67.0],
+        "Rank": [1, 2, 1, 1],
+        "Eligible": [True, True, True, True],
+        "vs MA200": [5.0, -2.0, 3.0, 1.0],
+    })
+
+
+def test_screener_app_tabs_render_with_synthetic_snapshot(tmp_path, monkeypatch):
+    _snapshot().to_parquet(tmp_path / "latest_screener.parquet", index=False)
+    monkeypatch.setenv("SCREENER_DATA_DIR", str(tmp_path))
+    st.cache_data.clear()
+
+    app = AppTest.from_file(
+        Path(__file__).resolve().parents[1] / "screener_app.py",
+        default_timeout=60,
+    ).run()
+
+    assert not app.exception
+    assert {
+        "Overview", "Top Picks", "Screener", "Stock Detail",
+        "Sectors", "Model & Backtest", "Guide",
+    } <= {tab.label for tab in app.tabs}

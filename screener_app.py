@@ -5,6 +5,7 @@ Run `python update_data.py` to refresh `data/latest_screener.parquet`.
 """
 
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 
@@ -12,6 +13,9 @@ import altair as alt
 import numpy as np
 import pandas as pd
 import streamlit as st
+
+from screener_ui import render_screener_app
+from ui_theme import inject_theme
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -667,7 +671,7 @@ def render_ml_page():
             )
             .properties(height=320)
         )
-        st.altair_chart(chart, use_container_width=True)
+        st.altair_chart(chart, width="stretch")
 
     preds = _load_ml_predictions(horizon)
     if not preds.empty:
@@ -684,7 +688,7 @@ def render_ml_page():
             latest["spy_return"] = pd.to_numeric(latest["spy_return"], errors="coerce").round(4)
         st.markdown(f"#### Top 20 predicted stocks (latest run: {latest_date})")
         display_cols = [c for c in ["Ticker", "Sector", "Score", "predicted_return", "actual_return", "spy_return"] if c in latest.columns]
-        st.dataframe(latest[display_cols], use_container_width=True, height=420)
+        st.dataframe(latest[display_cols], width="stretch", height=420)
 
     port_path = DATA_DIR / "evaluation" / f"ml_portfolio_{horizon}.csv"
     if port_path.exists():
@@ -702,25 +706,57 @@ def render_ml_page():
                 )
                 .properties(height=320)
             )
-            st.altair_chart(chart, use_container_width=True)
+            st.altair_chart(chart, width="stretch")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # App entry point
 # ═══════════════════════════════════════════════════════════════════════════════
-st.set_page_config(page_title="S&P 500 Screener v19.1", layout="wide")
+st.set_page_config(
+    page_title="U.S. Equity Screener",
+    page_icon="◈",
+    layout="wide",
+)
 
-DATA_DIR = Path(__file__).parent / "data"
+DATA_DIR = Path(
+    os.environ.get("SCREENER_DATA_DIR", Path(__file__).parent / "data")
+)
+SNAPSHOT_PATH = DATA_DIR / "latest_screener.parquet"
 
 try:
-    scr = pd.read_parquet(DATA_DIR / "latest_screener.parquet")
+    scr = pd.read_parquet(SNAPSHOT_PATH)
 except Exception:
     try:
         scr = pd.read_csv(DATA_DIR / "latest_screener.csv")
     except Exception:
-        st.markdown("## S&P 500 Fundamental Screener v19.1")
-        st.info("No snapshot found. Run `python update_data.py` first.")
-        st.stop()
+        scr = pd.DataFrame()
+
+data_as_of = None
+if "run_timestamp" in scr:
+    timestamp = pd.to_datetime(scr["run_timestamp"], errors="coerce", utc=True).max()
+    if pd.notna(timestamp):
+        data_as_of = timestamp.strftime("%Y-%m-%d %H:%M UTC")
+if data_as_of is None and SNAPSHOT_PATH.exists():
+    data_as_of = pd.Timestamp.fromtimestamp(
+        SNAPSHOT_PATH.stat().st_mtime, tz="UTC"
+    ).strftime("%Y-%m-%d %H:%M UTC")
+
+inject_theme()
+render_screener_app(
+    {"S&P 500": scr},
+    title="U.S. Equity Screener",
+    subtitle="S&P 500 · sector-relative fundamentals and research signals",
+    currency="$",
+    market_cap_column="Mkt Cap",
+    market_cap_divisor=1e9,
+    market_cap_unit="B",
+    data_as_of=data_as_of,
+    archive_path=DATA_DIR / "prediction_archive.parquet",
+    render_model=render_ml_page,
+    render_guide=render_reference_guide,
+)
+st.stop()
+
 st.markdown(
     "<style>"
     "div[data-testid='stDataFrame'] table{font-size:13px;}"
@@ -887,7 +923,7 @@ if not scr.empty:
         for c in top10_cols:
             if c not in ("Ticker", "Sector"):
                 top10[c] = safe_round(top10[c], 2)
-        st.dataframe(top10[top10_cols], use_container_width=True, height=380)
+        st.dataframe(top10[top10_cols], width="stretch", height=380)
 
 # ── Sector distribution ──────────────────────────────────────────────────────
 if not filt.empty:
@@ -914,7 +950,7 @@ if not filt.empty:
         chart = (alt.layer(bar, line)
                       .resolve_scale(y="independent")
                       .properties(height=320))
-        st.altair_chart(chart, use_container_width=True)
+        st.altair_chart(chart, width="stretch")
 
 # ── Main table ─────────────────────────────────────────────────────────────────
 fmt_cols = [c for c in disp_final.columns
@@ -927,7 +963,7 @@ if green_cols:
     styled = styled.apply(_green_grad, axis=0, subset=green_cols)
 if red_cols:
     styled = styled.apply(_red_grad, axis=0, subset=red_cols)
-st.dataframe(styled, use_container_width=True, height=680)
+st.dataframe(styled, width="stretch", height=680)
 
 st.download_button(
     label="Download CSV",

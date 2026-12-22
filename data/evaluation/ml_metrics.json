@@ -51,8 +51,8 @@
     "test_ic": 0.07987521618878783,
     "test_ic_std": 0.051034133015672285,
     "score_ic": -0.006575810095351067,
-    "top_bottom_quintile_spread": 0.011430909728281233,
-    "score_quintile_spread": 0.0017946391801973768,
+    "top_bottom_quintile_spread": 0.011430909840728021,
+    "score_quintile_spread": 0.0017946394286700075,
     "top20_mean_active_return": 0.018420498224603853,
     "top20_active_sharpe": NaN,
     "n_test_dates": 10,
@@ -107,7 +107,7 @@
       },
       {
         "feature": "Ret 6Mo%",
-        "importance": 0.02800072357058525
+        "importance": 0.028000719845294952
       },
       {
         "feature": "PEG",

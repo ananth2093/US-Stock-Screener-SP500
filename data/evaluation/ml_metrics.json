@@ -1,7 +1,7 @@
 {
   "1w": {
     "horizon": "1w",
-    "test_samples": 6017,
+    "test_samples": 6518,
     "features_used": [
       "Price",
       "Mkt Cap",
@@ -48,78 +48,78 @@
       "CS Score",
       "Overall Score"
     ],
-    "test_ic": 0.07398571385566387,
-    "test_ic_std": 0.051008067828530256,
-    "score_ic": -0.006478324205471461,
-    "top_bottom_quintile_spread": 0.012717247862538741,
-    "score_quintile_spread": 0.0023095151083499413,
-    "top20_mean_active_return": 0.01885490654311087,
+    "test_ic": 0.05638061533676505,
+    "test_ic_std": 0.08008881208892422,
+    "score_ic": -0.004765979114123528,
+    "top_bottom_quintile_spread": 0.010108257592000163,
+    "score_quintile_spread": 0.00178306239174193,
+    "top20_mean_active_return": 0.009342371409231212,
     "top20_active_sharpe": 0.30125484016781484,
-    "n_test_dates": 12,
+    "n_test_dates": 13,
     "n_folds": 3,
     "n_independent_periods": 3,
     "target": "sector-neutral forward return",
     "model_path": "/home/runner/work/US-Stock-Screener-SP500/US-Stock-Screener-SP500/data/evaluation/ml_model_1w.joblib",
     "feature_importance": [
       {
-        "feature": "Quality Score",
-        "importance": 0.1055101603269577
+        "feature": "P/E",
+        "importance": 0.23703619837760925
       },
       {
-        "feature": "Div Yield%",
-        "importance": 0.0930861160159111
+        "feature": "PEG",
+        "importance": 0.08627868443727493
+      },
+      {
+        "feature": "EV/EBITDA",
+        "importance": 0.07590292394161224
       },
       {
         "feature": "Trailing Vol%",
-        "importance": 0.07403507828712463
+        "importance": 0.05554293096065521
       },
       {
-        "feature": "Ret 3Mo%",
-        "importance": 0.05415809899568558
+        "feature": "Momentum Score",
+        "importance": 0.044140998274087906
       },
       {
-        "feature": "Ret 6Mo%",
-        "importance": 0.04282655939459801
-      },
-      {
-        "feature": "EPS Surp Avg%",
-        "importance": 0.04017513245344162
-      },
-      {
-        "feature": "EV/Sales",
-        "importance": 0.04002390056848526
-      },
-      {
-        "feature": "Debt/Eq",
-        "importance": 0.03990527614951134
-      },
-      {
-        "feature": "Skip Mo",
-        "importance": 0.038614608347415924
-      },
-      {
-        "feature": "vs MA200",
-        "importance": 0.03801906481385231
-      },
-      {
-        "feature": "Rev Growth% (CAGR)",
-        "importance": 0.03202291950583458
-      },
-      {
-        "feature": "Price",
-        "importance": 0.02817678637802601
-      },
-      {
-        "feature": "Conviction Score",
-        "importance": 0.02776186726987362
-      },
-      {
-        "feature": "ROE%",
-        "importance": 0.02761698327958584
+        "feature": "Div Yield%",
+        "importance": 0.038594987243413925
       },
       {
         "feature": "Rev Q1 Oldest ($B)",
-        "importance": 0.026582105085253716
+        "importance": 0.034768957644701004
+      },
+      {
+        "feature": "Ret 3Mo%",
+        "importance": 0.03303559869527817
+      },
+      {
+        "feature": "vs MA200",
+        "importance": 0.03168286383152008
+      },
+      {
+        "feature": "EPS Surp Avg%",
+        "importance": 0.030914677307009697
+      },
+      {
+        "feature": "ROE%",
+        "importance": 0.02645704336464405
+      },
+      {
+        "feature": "Op Margin%",
+        "importance": 0.026334388181567192
+      },
+      {
+        "feature": "Ret 6Mo%",
+        "importance": 0.025228489190340042
+      },
+      {
+        "feature": "Rev Growth% (CAGR)",
+        "importance": 0.024216897785663605
+      },
+      {
+        "feature": "52W Pos%",
+        "importance": 0.022754307836294174
       }
     ]
   }

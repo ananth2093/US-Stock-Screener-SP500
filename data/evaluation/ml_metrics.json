@@ -1,7 +1,7 @@
 {
   "1w": {
     "horizon": "1w",
-    "test_samples": 7520,
+    "test_samples": 8021,
     "features_used": [
       "Price",
       "Mkt Cap",
@@ -48,78 +48,78 @@
       "CS Score",
       "Overall Score"
     ],
-    "test_ic": 0.04261204668895431,
-    "test_ic_std": 0.0825721733480287,
-    "score_ic": -0.0024313837306675747,
-    "top_bottom_quintile_spread": 0.008547647349051994,
-    "score_quintile_spread": 0.0007231113366755196,
-    "top20_mean_active_return": 0.009342371604050631,
-    "top20_active_sharpe": 0.30125493681803045,
-    "n_test_dates": 15,
-    "n_folds": 3,
-    "n_independent_periods": 3,
+    "test_ic": 0.03564147775184576,
+    "test_ic_std": 0.08450467950494914,
+    "score_ic": -0.004285848336198425,
+    "top_bottom_quintile_spread": 0.0077981290898092885,
+    "score_quintile_spread": 0.0004985985043101826,
+    "top20_mean_active_return": 0.003940757888403722,
+    "top20_active_sharpe": 0.01865733229384599,
+    "n_test_dates": 16,
+    "n_folds": 4,
+    "n_independent_periods": 4,
     "target": "sector-neutral forward return",
     "model_path": "/home/runner/work/US-Stock-Screener-SP500/US-Stock-Screener-SP500/data/evaluation/ml_model_1w.joblib",
     "feature_importance": [
       {
-        "feature": "Rev Q4 Latest ($B)",
-        "importance": 0.13669349253177643
-      },
-      {
-        "feature": "Ret 6Mo%",
-        "importance": 0.11475145816802979
-      },
-      {
-        "feature": "Div Yield%",
-        "importance": 0.07831078767776489
-      },
-      {
-        "feature": "Ret 3Mo%",
-        "importance": 0.055210381746292114
-      },
-      {
-        "feature": "Skip Mo",
-        "importance": 0.051926642656326294
+        "feature": "Rev Q2 ($B)",
+        "importance": 0.0864841416478157
       },
       {
         "feature": "Op Margin%",
-        "importance": 0.04523655027151108
-      },
-      {
-        "feature": "Rev Q1 Oldest ($B)",
-        "importance": 0.04383577033877373
-      },
-      {
-        "feature": "EPS Surp Avg%",
-        "importance": 0.039429377764463425
-      },
-      {
-        "feature": "Trailing Vol%",
-        "importance": 0.03921988233923912
+        "importance": 0.07913216203451157
       },
       {
         "feature": "vs MA200",
-        "importance": 0.03718101233243942
-      },
-      {
-        "feature": "ROE%",
-        "importance": 0.03199706971645355
-      },
-      {
-        "feature": "Mkt Cap",
-        "importance": 0.02867119386792183
-      },
-      {
-        "feature": "Rev Growth% (CAGR)",
-        "importance": 0.028042245656251907
+        "importance": 0.06860676407814026
       },
       {
         "feature": "Price",
-        "importance": 0.02798392064869404
+        "importance": 0.05607868358492851
       },
       {
-        "feature": "Ret 1Mo%",
-        "importance": 0.02361455373466015
+        "feature": "52W Pos%",
+        "importance": 0.04855123534798622
+      },
+      {
+        "feature": "Div Yield%",
+        "importance": 0.04333660006523132
+      },
+      {
+        "feature": "P/E vs Sector Med",
+        "importance": 0.03984576463699341
+      },
+      {
+        "feature": "PEG",
+        "importance": 0.03879077360033989
+      },
+      {
+        "feature": "Rev Growth% (CAGR)",
+        "importance": 0.03536837920546532
+      },
+      {
+        "feature": "Trailing Vol%",
+        "importance": 0.03242192417383194
+      },
+      {
+        "feature": "Ret 6Mo%",
+        "importance": 0.031556274741888046
+      },
+      {
+        "feature": "Skip Mo",
+        "importance": 0.029385050758719444
+      },
+      {
+        "feature": "Ret 3Mo%",
+        "importance": 0.029123270884156227
+      },
+      {
+        "feature": "Rel Str SPY",
+        "importance": 0.027401931583881378
+      },
+      {
+        "feature": "Rev Q1 Oldest ($B)",
+        "importance": 0.02655467577278614
       }
     ]
   }
